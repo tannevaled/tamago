@@ -16,5 +16,7 @@ import (
 
 // Applications can override ramStart with the `linkramstart` build tag.
 //
+// The RAM size is the shared default of mem.go (`linkramsize` to override).
+//
 //go:linkname ramStart runtime/goos.RamStart
 var ramStart uint64 = RAM_START

@@ -7,11 +7,13 @@
 // that can be found in the LICENSE file.
 
 // Package pl011 implements a polled driver for the Arm PrimeCell UART (PL011),
-// such as the console found on the QEMU ARM64 `virt` machine.
+// such as the console found on the QEMU `virt` machines.
 //
-// This package is only meant to be used with `GOOS=tamago GOARCH=arm64` as
-// supported by the TamaGo framework for bare metal Go, see
-// https://github.com/usbarmory/tamago.
+// The PL011 is an architecture neutral IP block, the package is not tied to a
+// specific GOARCH.
+//
+// This package is only meant to be used with `GOOS=tamago` as supported by the
+// TamaGo framework for bare metal Go, see https://github.com/usbarmory/tamago.
 package pl011
 
 import (
@@ -28,9 +30,23 @@ const (
 	UARTDR = 0x000
 	// Flag Register
 	UARTFR = 0x018
+	// Line Control Register
+	UARTLCR_H = 0x02c
+	// Control Register
+	UARTCR = 0x030
+
+	// UARTDR receive error bits (framing, parity, break, overrun)
+	UARTDR_ERR_MASK = 0xf00
 
 	UARTFR_TXFF = 5 // Transmit FIFO full
 	UARTFR_RXFE = 4 // Receive FIFO empty
+
+	UARTLCR_H_FEN  = 4 // Enable FIFOs
+	UARTLCR_H_WLEN = 5 // Word length (0b11: 8 bits)
+
+	UARTCR_UARTEN = 0 // UART enable
+	UARTCR_TXE    = 8 // Transmit enable
+	UARTCR_RXE    = 9 // Receive enable
 )
 
 // PL011 represents a UART instance.
@@ -39,10 +55,21 @@ type PL011 struct {
 	Base uint32
 }
 
-// Tx transmits a single character to the serial port.
+// Init configures the UART for 8 data bits, no parity, with FIFOs and both
+// transmitter and receiver enabled.
 //
-// The PL011 emulated by QEMU is usable out of reset, no baud rate or line
-// control configuration is performed by this driver.
+// The baud rate divisors are not programmed as they depend on the UART clock
+// of the platform, emulators such as QEMU ignore them and drivers for real
+// hardware must set them before Init.
+func (hw *PL011) Init() {
+	// disable the UART while it is configured
+	reg.Write(hw.Base+UARTCR, 0)
+
+	reg.Write(hw.Base+UARTLCR_H, 0b11<<UARTLCR_H_WLEN|1<<UARTLCR_H_FEN)
+	reg.Write(hw.Base+UARTCR, 1<<UARTCR_UARTEN|1<<UARTCR_TXE|1<<UARTCR_RXE)
+}
+
+// Tx transmits a single character to the serial port.
 func (hw *PL011) Tx(c byte) {
 	for reg.Get(hw.Base+UARTFR, UARTFR_TXFF) {
 		// wait for room in the transmit FIFO
@@ -52,13 +79,20 @@ func (hw *PL011) Tx(c byte) {
 }
 
 // Rx receives a single character from the serial port, the second return value
-// indicates whether a character was available.
+// indicates whether a valid character was available, characters received with
+// framing, parity, break or overrun errors are dropped.
 func (hw *PL011) Rx() (c byte, valid bool) {
 	if reg.Get(hw.Base+UARTFR, UARTFR_RXFE) {
 		return
 	}
 
-	return byte(reg.Read(hw.Base + UARTDR)), true
+	dr := reg.Read(hw.Base + UARTDR)
+
+	if dr&UARTDR_ERR_MASK != 0 {
+		return
+	}
+
+	return byte(dr), true
 }
 
 // Write transmits the argument buffer to the serial port.

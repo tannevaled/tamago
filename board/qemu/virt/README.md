@@ -38,7 +38,10 @@ For more information about TamaGo see its
 [project wiki](https://github.com/usbarmory/tamago/wiki).
 
 For the underlying driver support for this board see package
-[ls3a5000](https://github.com/usbarmory/tamago/tree/master/soc/loongson/ls3a5000).
+[ls3a5000](https://github.com/usbarmory/tamago/tree/master/soc/loongson/ls3a5000)
+(LoongArch) and, for ARM64, packages
+[arm64](https://github.com/usbarmory/tamago/tree/master/arm64) and
+[pl011](https://github.com/usbarmory/tamago/tree/master/soc/arm/pl011).
 
 The package API documentation can be found on
 [pkg.go.dev](https://pkg.go.dev/github.com/usbarmory/tamago).
@@ -88,9 +91,11 @@ GOOS=tamago GOOSPKG=github.com/usbarmory/tamago GOARCH=arm64 \
 	${TAMAGO} build -ldflags "-T 0x40210000 -R 0x1000" main.go
 ```
 
-The default `ramSize` (126MB) fits the 128MB QEMU default, no `-m` is needed.
-Larger `-m` values require the `linkramsize` tag and an application defined
-`ramSize`, as accessing RAM not provided by QEMU hangs (TCG) or aborts (hvf).
+The default `ramSize` (256MB, shared with the loong64 target) requires `-m` of
+at least 258M (`RAM_START` is 2MB above the RAM base). With the QEMU default
+of 128MB the guest hangs silently, as it touches RAM that does not exist. The
+`linkramsize` tag and an application defined `ramSize` allow a smaller value,
+`-m` larger than 258M does not need it unless the extra RAM is to be used.
 
 The `arm64` entry point (`arm64/init.s`) handles entry at EL1 and EL3 only. The
 default machine starts at EL1 which is the only configuration tested (TCG and
@@ -101,8 +106,10 @@ limitation of the arm64 core, not of this package.
 Entropy for `crypto/rand` is taken, in order, from the `RNDR` instruction (when
 `ID_AA64ISAR0_EL1` advertises it), from the `/chosen/rng-seed` property of the
 device tree blob (QEMU fills it with host randomness), and is always mixed with
-the generic counter. When neither is available only the counter remains, which
-is weak and not suitable for cryptographic use: applications must then call
+the generic counter. The seed must be the full 32 bytes. When neither source is
+available (e.g. `-machine virt,dtb-randomness=off` on a CPU without `RNDR`)
+only the counter remains, which is weak and not suitable for cryptographic use:
+a warning is printed on the console at boot and applications must call
 `SetRNG` to install a hardware source.
 
 Build tags
@@ -111,9 +118,9 @@ Build tags
 The following build tags allow applications to override the package own
 definition for the `runtime/goos` overlay:
 
-* `linkramsize`: exclude `ramSize` from `mem_loong64.go`/`memsize_arm64.go`
+* `linkramsize`: exclude `ramSize` from `mem.go`
 * `linkramstart`: exclude `ramStart` from `mem_arm64.go`
-* `linkprintk`: exclude `printk` from `console.go`/`console_arm64.go`
+* `linkprintk`: exclude `printk` from `console_loong64.go`/`console_arm64.go`
 
 Executing and debugging
 =======================
@@ -135,7 +142,7 @@ silicon; only TCG and hvf have been tested):
 
 ```sh
 qemu-system-aarch64 \
-	-machine virt -cpu cortex-a72 -accel tcg \
+	-machine virt -cpu cortex-a72 -accel tcg -m 258M \
 	-nographic -monitor none -serial stdio -net none \
 	-kernel main
 ```

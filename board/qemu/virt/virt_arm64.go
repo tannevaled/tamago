@@ -62,6 +62,7 @@ var (
 func Init() {
 	ARM64.Init()
 	ARM64.EnableCache()
+	UART0.Init()
 
 	// The generic timer frequency is already set by QEMU in CNTFRQ_EL0,
 	// there is no system counter to configure.
@@ -70,8 +71,9 @@ func Init() {
 
 //go:linkname nanotime runtime/goos.Nanotime
 func nanotime() int64 {
-	// Nanotime is invoked by the runtime before [Init], when the timer
-	// multiplier is not yet set.
+	// The runtime calls nanotime before Hwinit1 ([Init]), when the timer
+	// multiplier is not yet set, so the timers are initialized lazily here
+	// (same approach as the ls3a5000 SoC package, see ls3a5000.go).
 	if ARM64.TimerMultiplier == 0 {
 		ARM64.InitGenericTimers(0, 0)
 	}
