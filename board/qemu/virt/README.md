@@ -120,6 +120,16 @@ qemu-system-loongarch64 \
 Unlike the riscv64 `qemu` targets no BIOS is required, as the QEMU LoongArch
 `virt` machine loads the ELF image and jumps to its entry point directly.
 
+The ARM64 target can be executed as follows (`-accel hvf -cpu host` on Apple
+silicon, `-accel kvm -cpu host` on Linux ARM64 hosts):
+
+```sh
+qemu-system-aarch64 \
+	-machine virt -cpu cortex-a72 -accel tcg -m 512M \
+	-nographic -monitor none -serial stdio -net none \
+	-kernel main
+```
+
 The emulated target can be debugged with GDB by adding the `-S -s` flags to the
 previous execution command, this will make qemu wait for a GDB connection that
 can be launched as follows:
