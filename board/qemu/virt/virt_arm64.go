@@ -18,6 +18,7 @@ import (
 	_ "unsafe"
 
 	"github.com/usbarmory/tamago/arm64"
+	"github.com/usbarmory/tamago/soc/arm/pl011"
 )
 
 // QEMU `virt` memory map
@@ -47,6 +48,11 @@ var (
 		// required before Init()
 		TimerOffset: 1,
 	}
+
+	// UART0 is the PL011 serial console
+	UART0 = &pl011.PL011{
+		Base: UART0_BASE,
+	}
 )
 
 // Init takes care of the lower level initialization triggered early in runtime
@@ -64,5 +70,11 @@ func Init() {
 
 //go:linkname nanotime runtime/goos.Nanotime
 func nanotime() int64 {
+	// Nanotime is invoked by the runtime before [Init], when the timer
+	// multiplier is not yet set.
+	if ARM64.TimerMultiplier == 0 {
+		ARM64.InitGenericTimers(0, 0)
+	}
+
 	return ARM64.GetTime()
 }

@@ -88,13 +88,22 @@ GOOS=tamago GOOSPKG=github.com/usbarmory/tamago GOARCH=arm64 \
 	${TAMAGO} build -ldflags "-T 0x40210000 -R 0x1000" main.go
 ```
 
-The default `ramSize` (256MB) requires `-m` of at least 258M, `-m 512M` is
-recommended.
+The default `ramSize` (126MB) fits the 128MB QEMU default, no `-m` is needed.
+Larger `-m` values require the `linkramsize` tag and an application defined
+`ramSize`, as accessing RAM not provided by QEMU hangs (TCG) or aborts (hvf).
 
 The `arm64` entry point (`arm64/init.s`) handles entry at EL1 and EL3 only. The
-default machine, including KVM/hvf guests, starts at EL1 which is the only
-configuration tested; entry at EL2 (`-machine virt,virtualization=on`) is not
-supported.
+default machine starts at EL1 which is the only configuration tested (TCG and
+hvf); entry at EL2 (`-machine virt,virtualization=on`) hangs silently, as
+`init.s` sends it down the EL3 path where `msr scr_el3` faults. This is a
+limitation of the arm64 core, not of this package.
+
+Entropy for `crypto/rand` is taken, in order, from the `RNDR` instruction (when
+`ID_AA64ISAR0_EL1` advertises it), from the `/chosen/rng-seed` property of the
+device tree blob (QEMU fills it with host randomness), and is always mixed with
+the generic counter. When neither is available only the counter remains, which
+is weak and not suitable for cryptographic use: applications must then call
+`SetRNG` to install a hardware source.
 
 Build tags
 ==========
@@ -102,8 +111,9 @@ Build tags
 The following build tags allow applications to override the package own
 definition for the `runtime/goos` overlay:
 
-* `linkramsize`: exclude `ramSize` from `mem.go`
-* `linkprintk`: exclude `printk` from `console.go`
+* `linkramsize`: exclude `ramSize` from `mem_loong64.go`/`memsize_arm64.go`
+* `linkramstart`: exclude `ramStart` from `mem_arm64.go`
+* `linkprintk`: exclude `printk` from `console.go`/`console_arm64.go`
 
 Executing and debugging
 =======================
@@ -121,11 +131,11 @@ Unlike the riscv64 `qemu` targets no BIOS is required, as the QEMU LoongArch
 `virt` machine loads the ELF image and jumps to its entry point directly.
 
 The ARM64 target can be executed as follows (`-accel hvf -cpu host` on Apple
-silicon, `-accel kvm -cpu host` on Linux ARM64 hosts):
+silicon; only TCG and hvf have been tested):
 
 ```sh
 qemu-system-aarch64 \
-	-machine virt -cpu cortex-a72 -accel tcg -m 512M \
+	-machine virt -cpu cortex-a72 -accel tcg \
 	-nographic -monitor none -serial stdio -net none \
 	-kernel main
 ```
@@ -136,6 +146,12 @@ can be launched as follows:
 
 ```sh
 loongarch64-unknown-linux-gnu-gdb -ex "target remote 127.0.0.1:1234" main
+```
+
+or, for the ARM64 target:
+
+```sh
+aarch64-none-elf-gdb -ex "target remote 127.0.0.1:1234" main
 ```
 
 License
