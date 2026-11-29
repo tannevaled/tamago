@@ -21,7 +21,12 @@ applications on bare metal processors.
 
 The `virt` package provides support for the QEMU `virt` machine, currently
 targeting [LoongArch](https://www.qemu.org/docs/master/system/loongarch/virt.html)
-(`GOARCH=loong64`) configured with a single core.
+(`GOARCH=loong64`) and [ARM64](https://www.qemu.org/docs/master/system/arm/virt.html)
+(`GOARCH=arm64`), both configured with a single core.
+
+The ARM64 target provides a polled PL011 console and the ARM generic timer
+only, interrupt controller (GIC), PSCI and virtio/PCI support are not yet
+available.
 
 Documentation
 =============
@@ -44,6 +49,7 @@ Supported hardware
 | SoC               | Board                                                                          | SoC package                                                                        | Board package                                                                |
 |-------------------|--------------------------------------------------------------------------------|------------------------------------------------------------------------------------|------------------------------------------------------------------------------|
 | Loongson 3A5000   | [QEMU virt](https://www.qemu.org/docs/master/system/loongarch/virt.html)       | [ls3a5000](https://github.com/usbarmory/tamago/tree/master/soc/loongson/ls3a5000)  | [qemu/virt](https://github.com/usbarmory/tamago/tree/master/board/qemu/virt) |
+| ARM Cortex-A72    | [QEMU virt](https://www.qemu.org/docs/master/system/arm/virt.html)             | [arm64](https://github.com/usbarmory/tamago/tree/master/arm64)                     | [qemu/virt](https://github.com/usbarmory/tamago/tree/master/board/qemu/virt) |
 
 Compiling
 =========
@@ -70,6 +76,25 @@ GOOS=tamago GOOSPKG=github.com/usbarmory/tamago GOARCH=loong64 \
 The QEMU `virt` machine reserves the low 2 MiB of RAM for boot information and
 the device tree, therefore the text segment must be linked above that region
 (the example above links at 16 MiB).
+
+For `GOARCH=arm64` the QEMU `virt` machine maps RAM at `0x40000000` and places
+the device tree blob at its start when booting a kernel image. The package
+therefore starts the tamago RAM region at `0x40200000` (`RAM_START`), as tamago
+writes its exception vector table and page tables at the start of its RAM
+region, and the text segment must be linked above it:
+
+```sh
+GOOS=tamago GOOSPKG=github.com/usbarmory/tamago GOARCH=arm64 \
+	${TAMAGO} build -ldflags "-T 0x40210000 -R 0x1000" main.go
+```
+
+The default `ramSize` (256MB) requires `-m` of at least 258M, `-m 512M` is
+recommended.
+
+The `arm64` entry point (`arm64/init.s`) handles entry at EL1 and EL3 only. The
+default machine, including KVM/hvf guests, starts at EL1 which is the only
+configuration tested; entry at EL2 (`-machine virt,virtualization=on`) is not
+supported.
 
 Build tags
 ==========
