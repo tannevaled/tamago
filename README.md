@@ -104,7 +104,7 @@ The following table summarizes currently supported ARM64 SoCs and boards
 |-------------------|----------------------------------------------------------------------------------------------------------|----------------------------------------------------------------------------------|------------------------------------------------------------------------------------------|
 | NXP i.MX8M Plus   | [8MPLUSLPD4-EVK](https://www.nxp.com/design/design-center/development-boards-and-designs/8MPLUSLPD4-EVK) | [imx8mp](https://github.com/usbarmory/tamago/tree/master/soc/nxp/imx8mp)         | [imx8mpevk](https://github.com/usbarmory/tamago/tree/master/board/nxp/imx8mpevk)         |
 | Microchip LAN969x | [EVB-LAN9696-24port](https://www.microchip.com/en-us/development-tool/ev23x71a)                          | [lan969x](https://github.com/usbarmory/tamago/tree/master/soc/microchip/lan969x) | [lan9696evb](https://github.com/usbarmory/tamago/tree/master/board/microchip/lan9696evb) |
-| none (emulated)   | [QEMU virt](https://www.qemu.org/docs/master/system/arm/virt.html)                                       | [pl011](https://github.com/usbarmory/tamago/tree/master/soc/arm/pl011) (UART)    | [qemu/virt](https://github.com/usbarmory/tamago/tree/master/board/qemu/virt)             |
+| none (emulated)   | [QEMU virt](https://www.qemu.org/docs/master/system/arm/virt.html)                                       | none (uses the [pl011](https://github.com/usbarmory/tamago/tree/master/soc/arm/pl011) UART driver) | [qemu/virt](https://github.com/usbarmory/tamago/tree/master/board/qemu/virt)             |
 
 Supported RISC-V targets
 ========================
