@@ -53,6 +53,8 @@ var (
 	GIC = &gic.GIC{
 		GICD: GICD_BASE,
 		GICR: GICR_BASE,
+		// KVM's vGIC enables only Group 1, Group 0 would never fire
+		Group1: true,
 	}
 
 	// UART0 is the PL011 serial console
