@@ -118,6 +118,16 @@ el2:
 	MRS	PMCR_EL0, R1
 	UBFX	$11, R1, $5, R0
 mdcr:
+	// E2PB [13:12] = 0b11 when statistical profiling is implemented
+	// (ID_AA64DFR0_EL1.PMSVer [35:32] != 0): with E2PB = 0 EL1 accesses
+	// to the profiling buffer trap to EL2, which has no vectors. Same
+	// choice as Linux v6.12 el2_setup.h:72-84 (__init_el2_debug), with
+	// MDCR_EL2_E2PB_MASK 0x3 and SHIFT 12 (kvm_arm.h:326-327).
+	MRS	ID_AA64DFR0_EL1, R1
+	UBFX	$32, R1, $4, R1
+	CBZ	R1, nospe
+	ORR	$(0b11<<12), R0, R0
+nospe:
 	WORD	$0xd51c1120	// msr MDCR_EL2, x0
 
 	// ICC_SRE_EL2 (3,c12,4,c9,5) = Enable|SRE: with Enable clear, EL1
