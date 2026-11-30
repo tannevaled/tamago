@@ -55,7 +55,13 @@ definition for the `runtime/goos` overlay:
 * `linkcpuinit`: exclude `cpuinit` from `init.s`
 * `linkhwinit0`: exclude `Init` from `init.go`
 * `keepmmu`: keep the MMU and translation tables set up by firmware (UEFI) at
-  EL1 entry, `ConfigureMMU` is unavailable
+  EL1 entry. `ConfigureMMU` and `SetAttributes` are unavailable and panic, as
+  the tables are not ours. Only entry at EL1 is supported: when `cpuinit` is
+  entered at EL2 or EL3 (e.g. QEMU `virtualization=on`) the firmware MMU
+  belongs to that level and the EL1 translation regime is left in an unknown
+  state, the core is therefore parked (no console exists yet to report it).
+  Boards using `linkcpuinit` provide their own entry and must establish the
+  EL1 state themselves.
 * `el1secure`: drop to EL1 Secure state when started as EL3
 
 License

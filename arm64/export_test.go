@@ -15,6 +15,17 @@ func FillRNDR(buf []byte, read func() (uint64, bool)) bool {
 	return fillRNDR(buf, read)
 }
 
+// NewCPUZeroMMU returns a CPU whose translation table state is the zero value,
+// as left by the keepmmu build tag.
+func NewCPUZeroMMU() *CPU {
+	return &CPU{mmu: &mmu{}}
+}
+
+// NewCPUNilMMU returns a CPU on which Init was not called.
+func NewCPUNilMMU() *CPU {
+	return &CPU{}
+}
+
 // ReadISAR0 exports read_isar0 to the external test package, which cannot be
 // internal as the board package it needs imports this one.
 func ReadISAR0() uint64 {

@@ -156,6 +156,17 @@ func (m *mmu) init() {
 	return
 }
 
+// mustBeInit panics if the translation tables were not set up by [mmu.Init],
+// which is the case under the keepmmu build tag (the tables belong to the
+// firmware) or for a CPU not yet initialized. The zero value would otherwise
+// compute descriptor addresses from a zero RAM start and write to them.
+func (m *mmu) mustBeInit(op string) {
+	if m == nil || m.ramEnd == 0 {
+		panic("arm64: " + op + " requires translation tables set up by this package, " +
+			"unavailable with the keepmmu build tag (firmware owned) or before CPU.Init")
+	}
+}
+
 func (m *mmu) alloc() (addr uint64) {
 	addr = m.arenaNext
 
@@ -365,7 +376,12 @@ func (m *mmu) Init() {
 // greater than zero specifies the physical address corresponding to the start
 // argument in case virtual memory is required, otherwise a flat 1:1 mapping is
 // set.
+//
+// It panics if the translation tables were not set up by this package, see the
+// keepmmu build tag.
 func (cpu *CPU) ConfigureMMU(start, end, alias, flags uint64) {
+	cpu.mmu.mustBeInit("ConfigureMMU")
+
 	start = start >> 21
 	end = end >> 21
 	alias = alias >> 21
@@ -388,6 +404,8 @@ func (cpu *CPU) ConfigureMMU(start, end, alias, flags uint64) {
 }
 
 func (cpu *CPU) updateMMU(start, end uint64, pos int, mask int, val uint64) {
+	cpu.mmu.mustBeInit("SetAttributes")
+
 	start = start >> 21
 	end = end >> 21
 
