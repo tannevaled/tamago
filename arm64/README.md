@@ -65,8 +65,9 @@ definition for the `runtime/goos` overlay:
 
   Supported scope: handoff at EL1 only, i.e. a KVM guest on a core without
   nested virtualization, or HVF. On bare metal UEFI 2.10 §2.3.6 hands over at
-  EL2, so the core parks (reusing the EL2 tables at EL1 is unsafe: the
-  descriptor formats differ between the EL2 and EL1&0 regimes).
+  EL2, so the core parks: at EL2 handoff the firmware has not configured the
+  EL1&0 translation regime, so there are no EL1 tables to keep. HVF can also
+  enter at EL2 on cores with nested virtualization.
 
   NX warning: under edk2 AAVMF, `ArmVirt.dsc.inc` sets
   `PcdDxeNxMemoryProtectionPolicy|0xC000000000007FD5`, which makes
