@@ -54,6 +54,8 @@ definition for the `runtime/goos` overlay:
 * `linkramstart`: exclude `ramStart` from `mem.go`
 * `linkcpuinit`: exclude `cpuinit` from `init.s`
 * `linkhwinit0`: exclude `Init` from `init.go`
+* `keepmmu`: keep the MMU and translation tables set up by firmware (UEFI) at
+  EL1 entry, `ConfigureMMU` is unavailable
 * `el1secure`: drop to EL1 Secure state when started as EL3
 
 License
