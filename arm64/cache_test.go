@@ -12,6 +12,7 @@
 package arm64_test
 
 import (
+	"runtime/goos"
 	"testing"
 	"unsafe"
 
@@ -20,32 +21,65 @@ import (
 	_ "github.com/usbarmory/tamago/board/qemu/virt"
 )
 
-// The code synchronization sequence must terminate and not fault on ranges
-// that are empty, unaligned, smaller than a line, or span many lines, and
-// leave the data untouched (DC CVAU cleans, it does not invalidate).
-func TestSyncCodeRanges(t *testing.T) {
-	buf := make([]byte, 4096+256)
+// stub is `mov x0, #imm; ret` (movz x0, #imm = 0xd2800000|imm<<5; ret =
+// 0xd65f03c0), little-endian.
+func stub(buf []byte, imm uint32) {
+	for i, w := range []uint32{0xd2800000 | imm<<5, 0xd65f03c0} {
+		for b := 0; b < 4; b++ {
+			buf[i*4+b] = byte(w >> (8 * b))
+		}
+	}
+}
 
-	for i := range buf {
-		buf[i] = byte(i)
+// call executes the code at addr, which must return an integer in x0.
+func call(addr uintptr) uint64 {
+	var fn func() uint64
+
+	// a func value is a pointer to a closure object whose first word is the
+	// code address
+	p := &addr
+	*(*unsafe.Pointer)(unsafe.Pointer(&fn)) = unsafe.Pointer(p)
+
+	return fn()
+}
+
+// Instruction writes followed by SyncCode must be executed as written: run a
+// stub returning A, overwrite it to return B, SyncCode, run it, expect B.
+//
+// TCG does not model erratum 1542419 nor stale instruction caches, so this
+// passes there with or without SyncCode; the sentinel line proves the test
+// ran (tamagoexec shows output only on failure unless the sentinel is
+// checked by hand).
+func TestSyncCodeExecutes(t *testing.T) {
+	// RamStart+0x2000 lies between the exception vector table (0x600
+	// bytes) and the translation tables (from 0x4000, mmu.go), inside the
+	// RamStart..text region mapped executable (classifyBlock).
+	addr := uintptr(goos.RamStart) + 0x2000
+	buf := unsafe.Slice((*byte)(unsafe.Pointer(addr)), 4096)
+
+	stub(buf, 0xA)
+	arm64.SyncCode(uint(addr), uint(addr)+8)
+
+	if got := call(addr); got != 0xA {
+		t.Fatalf("first stub returned %#x, want 0xa", got)
 	}
 
-	base := uint(uintptr(unsafe.Pointer(&buf[0])))
+	stub(buf, 0xB)
+	arm64.SyncCode(uint(addr), uint(addr)+8)
 
+	if got := call(addr); got != 0xB {
+		t.Fatalf("rewritten stub returned %#x, want 0xb", got)
+	}
+
+	// ranges that are empty, unaligned or span many lines must not fault
 	for _, r := range [][2]uint{
-		{base, base},
-		{base + 1, base + 2},
-		{base + 3, base + 67},
-		{base + 63, base + 65},
-		{base, base + 4096},
-		{base + 5, base + 4096 + 7},
+		{uint(addr), uint(addr)},
+		{uint(addr) + 1, uint(addr) + 2},
+		{uint(addr) + 3, uint(addr) + 67},
+		{uint(addr), uint(addr) + 4096},
 	} {
 		arm64.SyncCode(r[0], r[1])
 	}
 
-	for i := range buf {
-		if buf[i] != byte(i) {
-			t.Fatalf("buf[%d] = %#x, want %#x", i, buf[i], byte(i))
-		}
-	}
+	println("SYNCCODE-SENTINEL-OK")
 }

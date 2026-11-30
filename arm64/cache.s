@@ -112,6 +112,11 @@ clean:
 // has_neoverse_n1_erratum_1542419, and traps CTR_EL0 reads for it). Line sizes
 // come from CTR_EL0.DminLine [19:16] and IminLine [3:0], the smallest line of
 // any cache.
+//
+// Scope: this covers instruction writes made by this package only. Linux
+// describes its own handling as the "kernel portion" and states "we depend on
+// the firmware portion for correctness" (cpu_errata.c:645): the complete
+// workaround also needs firmware, which is out of reach of this code.
 TEXT ·cache_sync_code(SB),NOSPLIT,$0-16
 	MOVD	start+0(FP), R0
 	MOVD	end+8(FP), R1
