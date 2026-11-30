@@ -100,8 +100,7 @@ init:
 TEXT ·cpuinit_el1(SB),NOSPLIT|NOFRAME,$0
 	// D12.2.100 SCTLR_EL1, System Control Register (EL1)
 	MRS	SCTLR_EL1, R0
-	BIC	$1<<1, R0	// clear A bit
-	BIC	$1<<0, R0	// clear M bit
+	BIC	$const_sctlrClear, R0	// clear A, M unless keepmmu
 	MSR	R0, SCTLR_EL1
 	ISB	SY
 
