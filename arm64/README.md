@@ -62,6 +62,19 @@ definition for the `runtime/goos` overlay:
   state, the core is therefore parked (no console exists yet to report it).
   Boards using `linkcpuinit` provide their own entry and must establish the
   EL1 state themselves.
+
+  Supported scope: handoff at EL1 only, i.e. a KVM guest on a core without
+  nested virtualization, or HVF. On bare metal UEFI 2.10 §2.3.6 hands over at
+  EL2, so the core parks (reusing the EL2 tables at EL1 is unsafe: the
+  descriptor formats differ between the EL2 and EL1&0 regimes).
+
+  NX warning: under edk2 AAVMF, `ArmVirt.dsc.inc` sets
+  `PcdDxeNxMemoryProtectionPolicy|0xC000000000007FD5`, which makes
+  EfiLoaderData, EfiBootServicesData and EfiConventionalMemory
+  non-executable. `CPU.Init` writes its vector table at `RamStart`: if that
+  memory is such an allocation the first exception faults and hangs. A
+  keepmmu board must place the table in executable memory or not call
+  `CPU.Init`. (Source evidence only, not run.)
 * `el1secure`: drop to EL1 Secure state when started as EL3
 
 License
