@@ -15,6 +15,11 @@ func FillRNDR(buf []byte, read func() (uint64, bool)) bool {
 	return fillRNDR(buf, read)
 }
 
+// SyncCode exports cache_sync_code to the external test package.
+func SyncCode(start, end uint) {
+	cache_sync_code(start, end)
+}
+
 // NewCPUZeroMMU returns a CPU whose translation table state is the zero value,
 // as left by the keepmmu build tag.
 func NewCPUZeroMMU() *CPU {

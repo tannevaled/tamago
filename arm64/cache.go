@@ -15,6 +15,7 @@ func cache_flush_data()
 func cache_line_size() uint
 func cache_clean_data(start, end, line uint)
 func cache_invalidate_data(start, end, line uint)
+func cache_sync_code(start, end uint)
 
 func cache_range(addr uint, size int) (start, end, line uint) {
 	line = cache_line_size()
