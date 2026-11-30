@@ -21,6 +21,10 @@ TEXT cpuinit(SB),NOSPLIT|NOFRAME,$0
 	CMP	$1, R0
 	BEQ	init
 
+	// at EL2 (UEFI AArch64, hypervisors) SCR_EL3 is UNDEFINED
+	CMP	$2, R0
+	BEQ	el2
+
 	// While tamago has been tested in EL3, we drop to EL1 to ease chain
 	// loading from TF-A or bootloaders, as on AArch64 the OS is expected
 	// to run at this level.
@@ -56,6 +60,38 @@ TEXT cpuinit(SB),NOSPLIT|NOFRAME,$0
 	// drop to EL1
 	MOVD	$·cpuinit_el1(SB), R0
 	WORD	$0xd51e4020	// msr ELR_EL3, x0
+	ISB	SY
+	ERET
+el2:
+	// D12.2.44 HCR_EL2, set EL1 level as AArch64
+	MOVD	$1<<31, R0
+	WORD	$0xd51c1100	// msr HCR_EL2, x0
+	ISB	SY		// HCR_EL2 changes are only guaranteed visible after a context synchronization event
+
+	// CPTR_EL2 (E2H=0 layout, HCR_EL2 written above): TFP=0 (no trap of
+	// FP/SIMD), TTA=0, TCPAC=0; bits [13:12] and [9:0] are RES1. Its reset
+	// value is UNKNOWN (Neoverse N1 TRM 13.26), a set TFP would trap the
+	// FP/SIMD enable done by CPACR_EL1 in fp.s.
+	MOVD	$0x33ff, R0
+	WORD	$0xd51c1140	// msr CPTR_EL2, x0
+
+	// D12.2.35 CNTHCTL_EL2, EL1PCTEN|EL1PCEN: no trap of EL1 timer access
+	MOVD	$0b11, R0
+	WORD	$0xd51ce100	// msr CNTHCTL_EL2, x0
+
+	// D12.2.100 SCTLR_EL1: the value left by firmware/hypervisor is
+	// UNKNOWN, write a known one: RES1 bits only (29, 28, 23, 22, 20, 11),
+	// i.e. MMU, caches, alignment and SP alignment checks off,
+	// little-endian EL1/EL0, WXN clear. cpuinit_el1 then clears A and M.
+	MOVD	$0x30d00800, R0
+	MSR	R0, SCTLR_EL1
+
+	// C5.2.18 SPSR_EL2, mask exceptions/interrupts, EL1h
+	MOVD	$(0b1111<<6 | 0b0101), R0
+	WORD	$0xd51c4000	// msr SPSR_EL2, x0
+
+	MOVD	$·cpuinit_el1(SB), R0
+	WORD	$0xd51c4020	// msr ELR_EL2, x0
 	ISB	SY
 	ERET
 init:
