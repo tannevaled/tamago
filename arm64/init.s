@@ -88,6 +88,52 @@ el2:
 	MOVD	$0b11, R0
 	WORD	$0xd51ce100	// msr CNTHCTL_EL2, x0
 
+	// VPIDR_EL2/VMPIDR_EL2 are what EL1 reads from MIDR_EL1/MPIDR_EL1;
+	// their reset value is the real register (Neoverse N1 TRM, VPIDR_EL2
+	// and VMPIDR_EL2 reset values) but a hypervisor may have changed it.
+	MRS	MIDR_EL1, R0
+	WORD	$0xd51c0000	// msr VPIDR_EL2, x0
+	MRS	MPIDR_EL1, R0
+	WORD	$0xd51c00a0	// msr VMPIDR_EL2, x0
+
+	// HSTR_EL2 = 0: no trap of EL1/EL0 CP15 (AArch32) accesses;
+	// CNTVOFF_EL2 = 0: virtual counter equals physical counter.
+	// Encodings: N1 TRM register summary (HSTR_EL2 3,c1,4,c1,3;
+	// CNTVOFF_EL2 3,c14,4,c0,3).
+	MOVD	$0, R0
+	WORD	$0xd51c1160	// msr HSTR_EL2, x0
+	WORD	$0xd51ce060	// msr CNTVOFF_EL2, x0
+
+	// MDCR_EL2 (3,c1,4,c1,1): all trap bits clear (no trap of debug, PMU
+	// or trace accesses), HPMN = PMCR_EL0.N so that EL1 owns every
+	// event counter (HPMN reserves counters for EL2 use, N1 TRM PMU
+	// section). Without a PMU (ID_AA64DFR0_EL1.PMUVer 0 or 0xf) the
+	// register is written as 0 and PMCR_EL0 is not touched.
+	MOVD	$0, R0
+	MRS	ID_AA64DFR0_EL1, R1
+	UBFX	$8, R1, $4, R1
+	CBZ	R1, mdcr
+	CMP	$0xf, R1
+	BEQ	mdcr
+	MRS	PMCR_EL0, R1
+	UBFX	$11, R1, $5, R0
+mdcr:
+	WORD	$0xd51c1120	// msr MDCR_EL2, x0
+
+	// ICC_SRE_EL2 (3,c12,4,c9,5) = Enable|SRE: with Enable clear, EL1
+	// accesses to ICC_SRE_EL1 trap to EL2 (GIC architecture specification
+	// IHI 0069, ICC_SRE_EL1 access conditions: "If ICC_SRE_EL2.Enable ==
+	// 0, then accesses to ICC_SRE_EL1(NS) are trapped to EL2"), and
+	// Enable is RAO only on some cores (it is on the N1). Only written
+	// when the core has the GIC system register interface
+	// (ID_AA64PFR0_EL1.GIC != 0), else the access is UNDEFINED.
+	MRS	ID_AA64PFR0_EL1, R1
+	UBFX	$24, R1, $4, R1
+	CBZ	R1, nogic
+	MOVD	$0b1001, R0
+	WORD	$0xd51cc9a0	// msr ICC_SRE_EL2, x0
+nogic:
+
 	// D12.2.100 SCTLR_EL1: the value left by firmware/hypervisor is
 	// UNKNOWN, write a known one: RES1 bits only (29, 28, 23, 22, 20, 11),
 	// i.e. MMU, caches, alignment and SP alignment checks off,
