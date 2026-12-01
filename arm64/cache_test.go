@@ -83,5 +83,4 @@ func TestSyncCodeExecutes(t *testing.T) {
 		arm64.SyncCode(r[0], r[1])
 	}
 
-	println("SYNCCODE-SENTINEL-OK")
 }
