@@ -15,6 +15,12 @@ func FillRNDR(buf []byte, read func() (uint64, bool)) bool {
 	return fillRNDR(buf, read)
 }
 
+// EntryEL exports the exception level recorded by init.s at entry, 0xff when
+// init.s did not run.
+func EntryEL() uint64 {
+	return entryEL
+}
+
 // ReadISAR0 exports read_isar0 to the external test package, which cannot be
 // internal as the board package it needs imports this one.
 func ReadISAR0() uint64 {

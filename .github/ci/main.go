@@ -103,12 +103,15 @@ func testArgs(exe string, el int, cpu, require string) ([]string, error) {
 		runner += " --el2"
 	}
 
+	// require is a comma-separated list of words, one --require-line each
 	if require != "" {
-		if strings.ContainsAny(require, " \t'\"") {
-			return nil, fmt.Errorf("-require %q: want one word", require)
-		}
+		for _, w := range strings.Split(require, ",") {
+			if w == "" || strings.ContainsAny(w, " \t'\"") {
+				return nil, fmt.Errorf("-require %q: want comma-separated single words", require)
+			}
 
-		runner += " --require-line " + require
+			runner += " --require-line " + w
+		}
 	}
 
 	return []string{"test", "-ldflags", ldflags, "-exec", runner, "./arm64/"}, nil

@@ -78,9 +78,12 @@ jobs:
         cpu: [cortex-a72, neoverse-n1, max]
         include:
           # only max has FEAT_RNG: without this line TestRNDR may skip and the
-          # leg still pass (TestRNDRAbsent skips on its side)
+          # leg still pass (TestRNDRAbsent skips on its side). Every leg
+          # requires ENTRY-EL<el> (TestEntryEL, the level init.s was entered
+          # at), so that an EL2 leg which boots at EL1 goes red; require is
+          # appended to it, hence the leading comma
           - cpu: max
-            require: RNDR-EXERCISED
+            require: ,RNDR-EXERCISED
     name: test EL${{ matrix.el }} ${{ matrix.cpu }}
     steps:
       - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
@@ -90,4 +93,4 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-system-arm ipxe-qemu
-      - run: sh .github/ci/run.sh test -el ${{ matrix.el }} -cpu ${{ matrix.cpu }} -require "${{ matrix.require }}"
+      - run: sh .github/ci/run.sh test -el ${{ matrix.el }} -cpu ${{ matrix.cpu }} -require "ENTRY-EL${{ matrix.el }}${{ matrix.require }}"

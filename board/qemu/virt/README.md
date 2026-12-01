@@ -85,7 +85,16 @@ GOOS=tamago GOOSPKG=github.com/usbarmory/tamago GOARCH=arm64 \
 ```
 
 * RAM: the default `ramSize` (256MB) requires `-m 258M` or more.
-* Entry: EL1 only, EL2 (`virtualization=on`) is not supported by `arm64/init.s`.
+* Entry: EL1, EL2 (`virtualization=on`) and EL3 are supported by
+  `arm64/init.s`. At EL2 and EL3 it drops to EL1 before any Go code runs, so
+  the Go runtime always runs at EL1. At EL2 it first initialises the EL2 state
+  EL1 needs (no trap of FP/SIMD, timer, debug/PMU, CP15 and GICv3 system
+  registers; `VPIDR_EL2`/`VMPIDR_EL2` from `MIDR_EL1`/`MPIDR_EL1`). The entry
+  level is recorded before the drop and printed by `TestEntryEL`
+  (`ENTRY-EL1`/`ENTRY-EL2`), which CI requires. Limitation: the EL2 entry is
+  nVHE, it assumes `HCR_EL2.E2H` is writable and clear, so it is unsupported on
+  cores where `E2H` is RES1 (no FEAT_E2H0), where the `CPTR_EL2` and
+  `CNTHCTL_EL2` layouts it writes are the wrong ones.
 * Entropy: a DRBG is seeded with `RNDR` (FEAT_RNG) and the counter. QEMU
   provides `RNDR` with `-cpu max` (TCG) but not with `cortex-a72`/`neoverse-n1`, nor with
   `-accel hvf -cpu host` on Apple M4 Max (not reported there), where only the
