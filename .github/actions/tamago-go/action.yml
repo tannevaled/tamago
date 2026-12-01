@@ -27,8 +27,7 @@ runs:
 
     - if: steps.cache.outputs.cache-hit != 'true'
       shell: bash
-      working-directory: ~/tamago-go/src
-      run: ./make.bash
+      run: cd "$HOME/tamago-go/src" && ./make.bash
 
     - shell: bash
       run: echo "$HOME/tamago-go/bin" >> "$GITHUB_PATH"
