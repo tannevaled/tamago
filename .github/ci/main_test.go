@@ -114,18 +114,19 @@ func TestVerifyRev(t *testing.T) {
 		t.Fatalf("another commit: %v", err)
 	}
 
+	// the message says which check refused, not only that one did
 	for _, bad := range []string{"", sha[:39], strings.ToUpper(sha), sha[:39] + "g"} {
-		if err := verifyRev(&bytes.Buffer{}, dir, bad); err == nil {
-			t.Errorf("-want %q accepted", bad)
+		if err := verifyRev(&bytes.Buffer{}, dir, bad); err == nil || !strings.Contains(err.Error(), "full lowercase") {
+			t.Errorf("-want %q: %v", bad, err)
 		}
 	}
 
-	if err := verifyRev(&bytes.Buffer{}, "", sha); err == nil {
-		t.Error("no -dir accepted")
+	if err := verifyRev(&bytes.Buffer{}, "", sha); err == nil || !strings.Contains(err.Error(), "-dir is required") {
+		t.Errorf("no -dir: %v", err)
 	}
 
-	if err := verifyRev(&bytes.Buffer{}, filepath.Join(dir, "missing"), sha); err == nil {
-		t.Error("a missing clone accepted")
+	if err := verifyRev(&bytes.Buffer{}, filepath.Join(dir, "missing"), sha); err == nil || !strings.Contains(err.Error(), "rev-parse") {
+		t.Errorf("a missing clone: %v", err)
 	}
 }
 
@@ -238,7 +239,11 @@ func TestExitCode(t *testing.T) {
 func TestRealMainUsage(t *testing.T) {
 	var out bytes.Buffer
 
-	for _, a := range [][]string{nil, {"nope"}, {"test", "-el", "9"}, {"test", "-bad"}} {
+	if err := realMain(&out, t.TempDir(), nil); err == nil || !strings.Contains(err.Error(), "usage") {
+		t.Errorf("no arguments: %v", err)
+	}
+
+	for _, a := range [][]string{{"nope"}, {"test", "-el", "9"}, {"test", "-bad"}} {
 		if err := realMain(&out, t.TempDir(), a); err == nil {
 			t.Errorf("%q accepted", a)
 		}
