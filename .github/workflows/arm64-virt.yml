@@ -72,5 +72,5 @@ jobs:
       - uses: ./.github/actions/tamago-go
       - run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends qemu-system-arm
+          sudo apt-get install -y --no-install-recommends qemu-system-arm ipxe-qemu
       - run: sh .github/ci/run.sh test -el ${{ matrix.el }} -cpu ${{ matrix.cpu }}
