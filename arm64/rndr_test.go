@@ -82,7 +82,6 @@ func TestRNDR(t *testing.T) {
 	}
 
 	// the CI requires this line on the max leg: a skip must not pass there
-	println("RNDR-EXERCISED")
 }
 
 // failing returns a read that fails n times, then succeeds with increasing
