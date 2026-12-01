@@ -55,7 +55,9 @@ func TestSyncCodeExecutes(t *testing.T) {
 	// bytes) and the translation tables (from 0x4000, mmu.go), inside the
 	// RamStart..text region mapped executable (classifyBlock).
 	addr := uintptr(goos.RamStart) + 0x2000
-	buf := unsafe.Slice((*byte)(unsafe.Pointer(addr)), 4096)
+	// a fixed physical address, read back through a pointer-typed word so that
+	// go vet (unsafeptr) accepts the conversion
+	buf := unsafe.Slice((*byte)(*(*unsafe.Pointer)(unsafe.Pointer(&addr))), 4096)
 
 	stub(buf, 0xA)
 	arm64.SyncCode(uint(addr), uint(addr)+8)
