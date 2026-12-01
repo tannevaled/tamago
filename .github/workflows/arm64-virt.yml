@@ -72,9 +72,9 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        # EL2: add 2 when arm64-el2-entry lands, the base has no EL2 entry and
-        # the guest hangs silently under virtualization=on
-        el: [1]
+        # EL2 is tamagoexec --el2 (virtualization=on): the guest is entered at
+        # EL2, which the el2-entry change of this branch supports
+        el: [1, 2]
         cpu: [cortex-a72, neoverse-n1, max]
         include:
           # only max has FEAT_RNG: without this line TestRNDR may skip and the
