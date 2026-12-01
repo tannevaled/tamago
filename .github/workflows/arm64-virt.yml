@@ -24,27 +24,37 @@ jobs:
 
   vet:
     runs-on: ubuntu-24.04
-    env:
-      GOOS: tamago
-      GOARCH: arm64
-      GOOSPKG: github.com/usbarmory/tamago
+    # GOOS is set on the steps, not on the job: the bootstrap go and
+    # make.bash must run for the host
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/tamago-go
       - run: go vet ./arm64/... ./board/qemu/virt/... ./soc/arm/pl011/...
+        env:
+          GOOS: tamago
+          GOARCH: arm64
+          GOOSPKG: github.com/usbarmory/tamago
       - run: go vet -tags keepmmu ./arm64/... ./board/qemu/virt/... ./soc/arm/pl011/...
+        env:
+          GOOS: tamago
+          GOARCH: arm64
+          GOOSPKG: github.com/usbarmory/tamago
 
   build:
     runs-on: ubuntu-24.04
-    env:
-      GOOS: tamago
-      GOARCH: arm64
-      GOOSPKG: github.com/usbarmory/tamago
     steps:
       - uses: actions/checkout@v4
       - uses: ./.github/actions/tamago-go
       - run: go build -o /dev/null ./board/qemu/virt/
+        env:
+          GOOS: tamago
+          GOARCH: arm64
+          GOOSPKG: github.com/usbarmory/tamago
       - run: go build -o /dev/null ./arm64/...
+        env:
+          GOOS: tamago
+          GOARCH: arm64
+          GOOSPKG: github.com/usbarmory/tamago
 
   test:
     needs: [fmt, vet, build]
