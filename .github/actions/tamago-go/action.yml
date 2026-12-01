@@ -1,0 +1,41 @@
+name: tamago-go
+description: Build the tamago-go toolchain from source as its README points to (go.dev/doc/install/source) and put it first on the PATH.
+
+inputs:
+  tag:
+    description: tamago-go tag, for the log only, the commit is what is trusted
+    default: tamago-go1.27.4
+  commit:
+    description: the commit the tag must resolve to (git ls-remote <url> refs/tags/<tag>^{})
+    default: 02ac34797ccd3f487d69ceb11431698f48f69d65
+
+runs:
+  using: composite
+  steps:
+    # the bootstrap toolchain, make.bash finds the go on the PATH
+    - uses: actions/setup-go@d35c59abb061a4a6fb18e82ac0862c26744d6ab5 # v5.5.0
+      with:
+        go-version: "1.27.4"
+        cache: false
+
+    - id: cache
+      uses: actions/cache@0400d5f644dc74513175e3cd8d07132dd4860809 # v4.2.4
+      with:
+        path: ~/tamago-go
+        key: ${{ runner.os }}-${{ runner.arch }}-${{ inputs.commit }}
+
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: git clone --depth 1 --branch ${{ inputs.tag }} https://github.com/usbarmory/tamago-go "$HOME/tamago-go"
+
+    # a tag moves, the commit does not: a cache hit was verified when it was
+    # saved, the clone is verified here either way
+    - shell: bash
+      run: sh .github/ci/run.sh verify-rev -dir "$HOME/tamago-go" -want ${{ inputs.commit }}
+
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: cd "$HOME/tamago-go/src" && ./make.bash
+
+    - shell: bash
+      run: echo "$HOME/tamago-go/bin" >> "$GITHUB_PATH"

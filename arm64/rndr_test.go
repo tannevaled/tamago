@@ -80,6 +80,9 @@ func TestRNDR(t *testing.T) {
 	if zeros > 8 {
 		t.Fatalf("last byte of a 9 byte buffer is zero %d/64 times", zeros)
 	}
+
+	// the CI requires this line on the max leg: a skip must not pass there
+	println("RNDR-EXERCISED")
 }
 
 // failing returns a read that fails n times, then succeeds with increasing
