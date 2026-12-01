@@ -1,0 +1,34 @@
+name: tamago-go
+description: Build the tamago-go toolchain from source as its README points to (go.dev/doc/install/source) and put it first on the PATH.
+
+inputs:
+  tag:
+    description: tamago-go tag
+    default: tamago-go1.27.4
+
+runs:
+  using: composite
+  steps:
+    # the bootstrap toolchain, make.bash finds the go on the PATH
+    - uses: actions/setup-go@v5
+      with:
+        go-version: "1.27.4"
+        cache: false
+
+    - id: cache
+      uses: actions/cache@v4
+      with:
+        path: ~/tamago-go
+        key: ${{ runner.os }}-${{ runner.arch }}-${{ inputs.tag }}
+
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      run: git clone --depth 1 --branch ${{ inputs.tag }} https://github.com/usbarmory/tamago-go "$HOME/tamago-go"
+
+    - if: steps.cache.outputs.cache-hit != 'true'
+      shell: bash
+      working-directory: ~/tamago-go/src
+      run: ./make.bash
+
+    - shell: bash
+      run: echo "$HOME/tamago-go/bin" >> "$GITHUB_PATH"
