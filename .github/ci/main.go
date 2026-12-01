@@ -57,8 +57,38 @@ func fmtCheck(out io.Writer, repo string) error {
 	return nil
 }
 
+// verifyRev fails unless the HEAD of the clone in dir is the commit want: a tag
+// is movable, the toolchain built from it must be the one that was reviewed.
+func verifyRev(out io.Writer, dir, want string) error {
+	if len(want) != 40 || strings.Trim(want, "0123456789abcdef") != "" {
+		return fmt.Errorf("-want %q: want a full lowercase commit SHA", want)
+	}
+
+	if dir == "" {
+		return errors.New("-dir is required")
+	}
+
+	var buf bytes.Buffer
+
+	cmd := exec.Command("git", "-C", dir, "rev-parse", "HEAD")
+	cmd.Stdout, cmd.Stderr = &buf, out
+
+	if err := cmd.Run(); err != nil {
+		return fmt.Errorf("git rev-parse HEAD: %w", err)
+	}
+
+	if got := strings.TrimSpace(buf.String()); got != want {
+		return fmt.Errorf("%s is at %s, want %s", dir, got, want)
+	}
+
+	fmt.Fprintf(out, "%s is at %s\n", dir, want)
+
+	return nil
+}
+
 // testArgs is the go test command line: the guest runs at EL el on cpu.
-func testArgs(exe string, el int, cpu string) ([]string, error) {
+// require, when set, is a line the guest must print (tamagoexec --require-line).
+func testArgs(exe string, el int, cpu, require string) ([]string, error) {
 	if el != 1 && el != 2 {
 		return nil, fmt.Errorf("-el %d: want 1 or 2", el)
 	}
@@ -71,6 +101,14 @@ func testArgs(exe string, el int, cpu string) ([]string, error) {
 
 	if el == 2 {
 		runner += " --el2"
+	}
+
+	if require != "" {
+		if strings.ContainsAny(require, " \t'\"") {
+			return nil, fmt.Errorf("-require %q: want one word", require)
+		}
+
+		runner += " --require-line " + require
 	}
 
 	return []string{"test", "-ldflags", ldflags, "-exec", runner, "./arm64/"}, nil
@@ -87,11 +125,17 @@ func realMain(out io.Writer, repo string, args []string) error {
 	el := fs.Int("el", 1, "exception level of the guest, 1 or 2 (test)")
 	cpu := fs.String("cpu", "cortex-a72", "QEMU CPU model (test)")
 
+	dir := fs.String("dir", "", "git clone to check (verify-rev)")
+	want := fs.String("want", "", "the full commit SHA HEAD must be (verify-rev)")
+	require := fs.String("require", "", "line the guest must print (test)")
+
 	if err := fs.Parse(args[1:]); err != nil {
 		return err
 	}
 
 	switch args[0] {
+	case "verify-rev":
+		return verifyRev(out, *dir, *want)
 	case "fmt":
 		return fmtCheck(out, repo)
 	case "test":
@@ -106,7 +150,7 @@ func realMain(out io.Writer, repo string, args []string) error {
 			return fmt.Errorf("go tool -n tamagoexec: %w", err)
 		}
 
-		a, err := testArgs(strings.TrimSpace(exe.String()), *el, *cpu)
+		a, err := testArgs(strings.TrimSpace(exe.String()), *el, *cpu, *require)
 		if err != nil {
 			return err
 		}

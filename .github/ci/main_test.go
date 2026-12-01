@@ -11,21 +11,30 @@ import (
 )
 
 func TestTestArgs(t *testing.T) {
-	a, err := testArgs("/x/tamagoexec", 1, "max")
+	a, err := testArgs("/x/tamagoexec", 1, "max", "")
 	if err != nil || strings.Join(a, " ") != "test -ldflags -T 0x40210000 -R 0x1000 -exec /x/tamagoexec --cpu max ./arm64/" {
 		t.Fatalf("EL1: %q, %v", a, err)
 	}
 
-	a, err = testArgs("/x/tamagoexec", 2, "neoverse-n1")
+	a, err = testArgs("/x/tamagoexec", 2, "neoverse-n1", "")
 	if err != nil || a[4] != "/x/tamagoexec --cpu neoverse-n1 --el2" {
 		t.Fatalf("EL2: %q, %v", a, err)
+	}
+
+	a, err = testArgs("/x/tamagoexec", 1, "max", "RNDR-EXERCISED")
+	if err != nil || a[4] != "/x/tamagoexec --cpu max --require-line RNDR-EXERCISED" {
+		t.Fatalf("require: %q, %v", a, err)
+	}
+
+	if _, err = testArgs("x", 1, "max", "a b"); err == nil {
+		t.Error("require with a space accepted")
 	}
 
 	for _, bad := range []struct {
 		el  int
 		cpu string
 	}{{0, "max"}, {3, "max"}, {1, ""}, {1, "a,b"}, {1, "a b"}} {
-		if _, err := testArgs("x", bad.el, bad.cpu); err == nil {
+		if _, err := testArgs("x", bad.el, bad.cpu, ""); err == nil {
 			t.Errorf("%+v accepted", bad)
 		}
 	}
@@ -63,6 +72,60 @@ func TestFmtCheckGofmtFails(t *testing.T) {
 
 	if err := fmtCheck(&bytes.Buffer{}, filepath.Join(t.TempDir(), "missing")); err == nil {
 		t.Fatal("a gofmt that cannot run is a pass")
+	}
+}
+
+func TestVerifyRev(t *testing.T) {
+	if _, err := exec.LookPath("git"); err != nil {
+		t.Skip(err)
+	}
+
+	dir := t.TempDir()
+
+	for _, a := range [][]string{
+		{"init", "-q"},
+		{"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"},
+	} {
+		cmd := exec.Command("git", append([]string{"-C", dir}, a...)...)
+
+		if out, err := cmd.CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", a, err, out)
+		}
+	}
+
+	var head bytes.Buffer
+
+	cmd := exec.Command("git", "-C", dir, "rev-parse", "HEAD")
+	cmd.Stdout = &head
+
+	if err := cmd.Run(); err != nil {
+		t.Fatal(err)
+	}
+
+	sha := strings.TrimSpace(head.String())
+
+	if err := verifyRev(&bytes.Buffer{}, dir, sha); err != nil {
+		t.Fatalf("the right commit: %v", err)
+	}
+
+	other := strings.Repeat("0", 40)
+
+	if err := verifyRev(&bytes.Buffer{}, dir, other); err == nil || !strings.Contains(err.Error(), sha) {
+		t.Fatalf("another commit: %v", err)
+	}
+
+	for _, bad := range []string{"", sha[:39], strings.ToUpper(sha), sha[:39] + "g"} {
+		if err := verifyRev(&bytes.Buffer{}, dir, bad); err == nil {
+			t.Errorf("-want %q accepted", bad)
+		}
+	}
+
+	if err := verifyRev(&bytes.Buffer{}, "", sha); err == nil {
+		t.Error("no -dir accepted")
+	}
+
+	if err := verifyRev(&bytes.Buffer{}, filepath.Join(dir, "missing"), sha); err == nil {
+		t.Error("a missing clone accepted")
 	}
 }
 
