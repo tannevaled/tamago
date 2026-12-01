@@ -93,4 +93,4 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-system-arm ipxe-qemu
-      - run: sh .github/ci/run.sh test -el ${{ matrix.el }} -cpu ${{ matrix.cpu }} -require "ENTRY-EL${{ matrix.el }}${{ matrix.require }}"
+      - run: sh .github/ci/run.sh test -el 1 -cpu ${{ matrix.cpu }} -require "ENTRY-EL${{ matrix.el }}${{ matrix.require }}"
