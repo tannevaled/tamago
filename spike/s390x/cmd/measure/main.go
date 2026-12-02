@@ -10,7 +10,6 @@ import (
 	"bytes"
 	"flag"
 	"fmt"
-	"io"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -44,30 +43,24 @@ func run(path string) (first, total time.Duration, out string, err error) {
 	cmd := exec.Command("qemu-system-s390x", "-M", "s390-ccw-virtio", "-cpu", "qemu",
 		"-m", "128M", "-display", "none", "-monitor", "none", "-serial", "stdio",
 		"-action", "panic=exit-failure", "-kernel", path)
-	pipe, err := cmd.StdoutPipe()
-	if err != nil {
-		return 0, 0, "", err
+	w := &stamper{start: time.Now()}
+	cmd.Stdout = w
+	err = cmd.Run()
+	return w.first, time.Since(w.start), w.buf.String(), err
+}
+
+// stamper records the time of the first byte written to it.
+type stamper struct {
+	start time.Time
+	first time.Duration
+	buf   bytes.Buffer
+}
+
+func (s *stamper) Write(p []byte) (int, error) {
+	if s.buf.Len() == 0 && len(p) > 0 {
+		s.first = time.Since(s.start)
 	}
-	start := time.Now()
-	if err := cmd.Start(); err != nil {
-		return 0, 0, "", err
-	}
-	var buf bytes.Buffer
-	b := make([]byte, 1)
-	for {
-		n, rerr := pipe.Read(b)
-		if n > 0 {
-			if buf.Len() == 0 {
-				first = time.Since(start)
-			}
-			buf.Write(b[:n])
-		}
-		if rerr == io.EOF || rerr != nil {
-			break
-		}
-	}
-	err = cmd.Wait()
-	return first, time.Since(start), buf.String(), err
+	return s.buf.Write(p)
 }
 
 func main() {
