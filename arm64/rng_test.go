@@ -82,6 +82,25 @@ func TestGetRandomData(t *testing.T) {
 	println("RNDR-EXERCISED")
 }
 
+// TestRNDRSeedsDRBG fails if InitRNG, which runs before CPU.Init, does not see
+// FEAT_RNG: the seed is then only the counter.
+func TestRNDRSeedsDRBG(t *testing.T) {
+	if rndrField() == 0 {
+		if virt.SeededFromRNDR() {
+			t.Fatal("seeded from RNDR on a CPU without FEAT_RNG")
+		}
+
+		t.Skip("FEAT_RNG not implemented")
+	}
+
+	if !virt.SeededFromRNDR() {
+		t.Fatal("FEAT_RNG implemented but InitRNG did not seed from RNDR")
+	}
+
+	// the CI requires this line on the max leg: a skip must not pass there
+	println("RNDR-SEEDED")
+}
+
 func TestFeaturesRNDRAbsent(t *testing.T) {
 	if virt.ARM64.Features().RNDR {
 		t.Skip("FEAT_RNG implemented, see TestGetRandomData")

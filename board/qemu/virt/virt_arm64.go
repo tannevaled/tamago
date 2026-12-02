@@ -79,7 +79,8 @@ func Init() {
 
 //go:linkname nanotime runtime/goos.Nanotime
 func nanotime() int64 {
-	// the runtime calls nanotime before Hwinit1, as in ls3a5000
+	// the runtime calls nanotime before Hwinit1, the generic timers are
+	// therefore set up on first use
 	if ARM64.TimerMultiplier == 0 {
 		ARM64.InitGenericTimers(0, 0)
 	}

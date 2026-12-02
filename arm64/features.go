@@ -27,6 +27,12 @@ func (cpu *CPU) initFeatures() {
 }
 
 // Features returns the processor capabilities.
+//
+// The feature registers are read on each call, rather than once in
+// [CPU.Init], so that the result is valid before Init: runtime/goos.InitRNG
+// runs before hwinit1 and needs [Features.RNDR] to seed its DRBG.
 func (cpu *CPU) Features() Features {
+	cpu.initFeatures()
+
 	return cpu.features
 }

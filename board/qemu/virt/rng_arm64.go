@@ -22,6 +22,7 @@ func initRNG() {
 
 	if ARM64.Features().RNDR {
 		arm64.GetRandomData(drbg.Seed[:])
+		rndrSeeded = true
 	}
 
 	// nanotime is not usable yet

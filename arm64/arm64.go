@@ -59,6 +59,5 @@ func (cpu *CPU) Init() {
 	goos.Exit = exit
 	goos.Idle = cpu.DefaultIdleGovernor
 
-	cpu.initFeatures()
 	cpu.initVectorTable()
 }
