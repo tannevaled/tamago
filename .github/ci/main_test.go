@@ -26,6 +26,15 @@ func TestTestArgs(t *testing.T) {
 		t.Fatalf("require: %q, %v", a, err)
 	}
 
+	a, err = testArgs("/x/tamagoexec", 2, "max", "A-OK,B-OK")
+	if err != nil || a[4] != "/x/tamagoexec --cpu max --el2 --require-line A-OK --require-line B-OK" {
+		t.Fatalf("two requires: %q, %v", a, err)
+	}
+
+	if _, err = testArgs("x", 1, "max", "a,,b"); err == nil {
+		t.Error("empty require word accepted")
+	}
+
 	if _, err = testArgs("x", 1, "max", "a b"); err == nil {
 		t.Error("require with a space accepted")
 	}

@@ -65,8 +65,11 @@ definition for the `runtime/goos` overlay:
 
   Supported scope: handoff at EL1 only, i.e. a KVM guest on a core without
   nested virtualization, or HVF. On bare metal UEFI 2.10 §2.3.6 hands over at
-  EL2, so the core parks: at EL2 handoff the firmware has not configured the
-  EL1&0 translation regime, so there are no EL1 tables to keep. HVF can also
+  EL2, so the core parks: UEFI 2.10 §2.3.6 specifies the translation state of
+  the handoff level only and does not require firmware to configure the EL1&0
+  regime, so no EL1 tables can be assumed to exist and keep. Without
+  `keepmmu`, entry at EL2 drops to EL1 (see board/qemu/virt/README.md); with
+  it, only handoff at EL1 is supported. HVF can also
   enter at EL2 on cores with nested virtualization.
 
   NX warning: under edk2 AAVMF, `ArmVirt.dsc.inc` sets
