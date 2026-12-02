@@ -17,6 +17,12 @@ TEXT cpuinit(SB),NOSPLIT|NOFRAME,$0
 	LSR	$2, R0, R0
 	AND	$0b11, R0, R0
 
+	// record the entry level, before any ERET, for the ENTRY-EL<n> witness
+	// of the tests (entry_test.go); an initialized word, the image is not
+	// zeroed here and the MMU is still off
+	MOVD	$·entryEL(SB), R1
+	MOVD	R0, (R1)
+
 	// already at EL1
 	CMP	$1, R0
 	BEQ	init
@@ -78,10 +84,18 @@ el2:
 	ISB	SY		// HCR_EL2 changes are only guaranteed visible after a context synchronization event
 
 	// CPTR_EL2 (E2H=0 layout, HCR_EL2 written above): TFP=0 (no trap of
-	// FP/SIMD), TTA=0, TCPAC=0; bits [13:12] and [9:0] are RES1. Its reset
-	// value is UNKNOWN (Neoverse N1 TRM 13.26), a set TFP would trap the
-	// FP/SIMD enable done by CPACR_EL1 in fp.s.
-	MOVD	$0x33ff, R0
+	// FP/SIMD), TTA=0, TCPAC=0. Its reset value is UNKNOWN (Neoverse N1
+	// TRM 13.26), a set TFP would trap the FP/SIMD enable done by
+	// CPACR_EL1 in fp.s.
+	//
+	// Only the nVHE RES1 bits that exist on every core are set: 13, 9 and
+	// [7:0] (0x22ff), with TFP (bit 10), TZ (bit 8) and TSM (bit 12)
+	// clear. Bits 8 and 12 are TZ and TSM on a core with SVE/SME: setting
+	// them traps SVE/SME at EL1 to EL2, which has no vectors. Linux v6.12
+	// kvm_arm.h:299-302 names TSM (1<<12), TFP (1<<10) and TZ (1<<8) and
+	// lists 0x32ff as CPTR_NVHE_EL2_RES1; that value still holds bit 12,
+	// so TSM is cleared from it here.
+	MOVD	$0x22ff, R0
 	WORD	$0xd51c1140	// msr CPTR_EL2, x0
 
 	// D12.2.35 CNTHCTL_EL2, EL1PCTEN|EL1PCEN: no trap of EL1 timer access
@@ -134,13 +148,17 @@ nospe:
 	// accesses to ICC_SRE_EL1 trap to EL2 (GIC architecture specification
 	// IHI 0069, ICC_SRE_EL1 access conditions: "If ICC_SRE_EL2.Enable ==
 	// 0, then accesses to ICC_SRE_EL1(NS) are trapped to EL2"), and
-	// Enable is RAO only on some cores (it is on the N1). Only written
+	// Enable is RAO only on some cores (it is on the N1). Only accessed
 	// when the core has the GIC system register interface
-	// (ID_AA64PFR0_EL1.GIC != 0), else the access is UNDEFINED.
+	// (ID_AA64PFR0_EL1.GIC != 0), else the access is UNDEFINED. Read,
+	// modify, write as Linux v6.12 el2_setup.h:123-126 does: DIB and DFB
+	// (bits 2:1) keep the value the firmware left.
 	MRS	ID_AA64PFR0_EL1, R1
 	UBFX	$24, R1, $4, R1
 	CBZ	R1, nogic
-	MOVD	$0b1001, R0
+	WORD	$0xd53cc9a0	// mrs x0, ICC_SRE_EL2
+	ORR	$1<<0, R0	// SRE
+	ORR	$1<<3, R0	// Enable
 	WORD	$0xd51cc9a0	// msr ICC_SRE_EL2, x0
 nogic:
 
