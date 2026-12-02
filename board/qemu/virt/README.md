@@ -85,9 +85,13 @@ GOOS=tamago GOOSPKG=github.com/usbarmory/tamago GOARCH=arm64 \
 ```
 
 * RAM: the default `ramSize` (256MB) requires `-m 258M` or more.
-* Entry: EL1, EL2 (`virtualization=on`) and EL3 are supported by
-  `arm64/init.s`. At EL2 and EL3 it drops to EL1 before any Go code runs, so
-  the Go runtime always runs at EL1. At EL2 it first initialises the EL2 state
+* Entry: EL1 and EL2 (`virtualization=on`) are tested on this board. EL3 is
+  the upstream path of `arm64/init.s`, not exercised here (no CI leg boots at
+  EL3) and it does not initialise the EL2 registers (`CPTR_EL2`,
+  `CNTHCTL_EL2`, `MDCR_EL2`, `HSTR_EL2`, `ICC_SRE_EL2` keep their UNKNOWN
+  reset values), so it is not supported on virt. At EL2 it drops to EL1 before
+  any Go code runs, so the Go runtime always runs at EL1. At EL2 it first
+  initialises the EL2 state
   EL1 needs (no trap of FP/SIMD, timer, debug/PMU, CP15 and GICv3 system
   registers; `VPIDR_EL2`/`VMPIDR_EL2` from `MIDR_EL1`/`MPIDR_EL1`). The entry
   level is recorded before the drop and printed by `TestEntryEL`
