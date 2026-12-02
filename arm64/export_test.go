@@ -15,6 +15,17 @@ func FillRNDR(buf []byte, read func() (uint64, bool)) bool {
 	return fillRNDR(buf, read)
 }
 
+// NewCPUZeroMMU returns a CPU whose translation table state is the zero value,
+// as left by the keepmmu build tag.
+func NewCPUZeroMMU() *CPU {
+	return &CPU{mmu: &mmu{}}
+}
+
+// NewCPUNilMMU returns a CPU on which Init was not called.
+func NewCPUNilMMU() *CPU {
+	return &CPU{}
+}
+
 // EntryEL exports the exception level recorded by init.s at entry, 0xff when
 // init.s did not run.
 func EntryEL() uint64 {

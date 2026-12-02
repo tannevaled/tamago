@@ -64,6 +64,18 @@ jobs:
           GOOS: tamago
           GOARCH: arm64
           GOOSPKG: github.com/usbarmory/tamago
+      # keepmmu needs firmware to hand over a running MMU, it cannot boot
+      # under QEMU -kernel: build and vet only, no test leg
+      - run: go build -tags keepmmu -o /dev/null ./arm64/...
+        env:
+          GOOS: tamago
+          GOARCH: arm64
+          GOOSPKG: github.com/usbarmory/tamago
+      - run: go build -tags keepmmu -o /dev/null ./board/qemu/virt/
+        env:
+          GOOS: tamago
+          GOARCH: arm64
+          GOOSPKG: github.com/usbarmory/tamago
 
   test:
     needs: [fmt, vet, build]

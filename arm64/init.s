@@ -27,6 +27,15 @@ TEXT cpuinit(SB),NOSPLIT|NOFRAME,$0
 	CMP	$1, R0
 	BEQ	init
 
+	// keepmmu keeps the EL1 MMU state set up by firmware, which only exists
+	// when firmware hands over at EL1: from EL2 or EL3 the firmware MMU
+	// belongs to that level (SCTLR_EL2/TTBR0_EL2), while the EL1 translation
+	// regime we would ERET to is in an unknown state, with no tables of ours
+	// (keepmmu skips their setup). Refuse by parking the core: nothing, not
+	// even a console, is available at this point to report it.
+	MOVD	$const_keepMMU, R1
+	CBNZ	R1, park
+
 	// at EL2 (UEFI AArch64, hypervisors) SCR_EL3 is UNDEFINED
 	CMP	$2, R0
 	BEQ	el2
@@ -180,14 +189,16 @@ nogic:
 	WORD	$0xd51c4020	// msr ELR_EL2, x0
 	ISB	SY
 	ERET
+park:
+	WFE
+	B	park
 init:
 	B	·cpuinit_el1(SB)
 
 TEXT ·cpuinit_el1(SB),NOSPLIT|NOFRAME,$0
 	// D12.2.100 SCTLR_EL1, System Control Register (EL1)
 	MRS	SCTLR_EL1, R0
-	BIC	$1<<1, R0	// clear A bit
-	BIC	$1<<0, R0	// clear M bit
+	BIC	$const_sctlrClear, R0	// clear A, M unless keepmmu
 	MSR	R0, SCTLR_EL1
 	ISB	SY
 

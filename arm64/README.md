@@ -54,6 +54,31 @@ definition for the `runtime/goos` overlay:
 * `linkramstart`: exclude `ramStart` from `mem.go`
 * `linkcpuinit`: exclude `cpuinit` from `init.s`
 * `linkhwinit0`: exclude `Init` from `init.go`
+* `keepmmu`: keep the MMU and translation tables set up by firmware (UEFI) at
+  EL1 entry. `ConfigureMMU` and `SetAttributes` are unavailable and panic, as
+  the tables are not ours. Only entry at EL1 is supported: when `cpuinit` is
+  entered at EL2 or EL3 (e.g. QEMU `virtualization=on`) the firmware MMU
+  belongs to that level and the EL1 translation regime is left in an unknown
+  state, the core is therefore parked (no console exists yet to report it).
+  Boards using `linkcpuinit` provide their own entry and must establish the
+  EL1 state themselves.
+
+  Supported scope: handoff at EL1 only, i.e. a KVM guest on a core without
+  nested virtualization, or HVF. On bare metal UEFI 2.10 §2.3.6 hands over at
+  EL2, so the core parks: UEFI 2.10 §2.3.6 specifies the translation state of
+  the handoff level only and does not require firmware to configure the EL1&0
+  regime, so no EL1 tables can be assumed to exist and keep. Without
+  `keepmmu`, entry at EL2 drops to EL1 (see board/qemu/virt/README.md); with
+  it, only handoff at EL1 is supported. HVF can also
+  enter at EL2 on cores with nested virtualization.
+
+  NX warning: under edk2 AAVMF, `ArmVirt.dsc.inc` sets
+  `PcdDxeNxMemoryProtectionPolicy|0xC000000000007FD5`, which makes
+  EfiLoaderData, EfiBootServicesData and EfiConventionalMemory
+  non-executable. `CPU.Init` writes its vector table at `RamStart`: if that
+  memory is such an allocation the first exception faults and hangs. A
+  keepmmu board must place the table in executable memory or not call
+  `CPU.Init`. (Source evidence only, not run.)
 * `el1secure`: drop to EL1 Secure state when started as EL3
 
 License
