@@ -59,7 +59,8 @@ var (
 
 	// UART0 is the PL011 serial console
 	UART0 = &pl011.PL011{
-		Base: UART0_BASE,
+		Index: 0,
+		Base:  UART0_BASE,
 	}
 )
 
