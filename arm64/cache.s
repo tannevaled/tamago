@@ -7,6 +7,7 @@
 // that can be found in the LICENSE file.
 
 #include "arm64.h"
+#include "textflag.h"
 
 // ARM Architecture Reference Manual ARMv8, for ARMv8-A architecture profile
 // D12.2.100 SCTLR_EL1, System Control Register (EL1)
@@ -97,6 +98,54 @@ clean:
 	CMP	R1, R0
 	BLO	clean
 	DSB	SY
+	RET
+
+// func cache_sync_code(start, end uint)
+//
+// Makes instructions written to [start, end) visible to instruction fetch by
+// the usual sequence for instruction writes: clean the data cache to the PoU,
+// DSB ISH, invalidate the instruction cache to the PoU, DSB ISH, ISB.
+//
+// The sequence is issued unconditionally, even if CTR_EL0.IDC/DIC allow
+// skipping it, because of Neoverse N1 erratum 1542419 (affected cores report
+// DIC=1; Linux treats such a core as affected, cpu_errata.c
+// has_neoverse_n1_erratum_1542419, and traps CTR_EL0 reads for it). Line sizes
+// come from CTR_EL0.DminLine [19:16] and IminLine [3:0], the smallest line of
+// any cache.
+//
+// Scope: this covers instruction writes made by this package only. Linux
+// describes its own handling as the "kernel portion" and states "we depend on
+// the firmware portion for correctness" (cpu_errata.c:645): the complete
+// workaround also needs firmware, which is out of reach of this code.
+TEXT ·cache_sync_code(SB),NOSPLIT,$0-16
+	MOVD	start+0(FP), R0
+	MOVD	end+8(FP), R1
+	MRS	CTR_EL0, R4
+
+	MOVD	$4, R3
+	UBFX	$16, R4, $4, R2
+	LSL	R2, R3, R2			// D-cache line size in bytes
+	AND	$0xf, R4, R4
+	LSL	R4, R3, R4			// I-cache line size in bytes
+
+	SUB	$1, R2, R5
+	BIC	R5, R0, R7			// align start down to D line
+dc_loop:
+	DC	CVAU, R7
+	ADD	R2, R7, R7
+	CMP	R1, R7
+	BLO	dc_loop
+	DSB	ISH
+
+	SUB	$1, R4, R5
+	BIC	R5, R0, R7			// align start down to I line
+ic_loop:
+	WORD	$0xd50b7527			// ic ivau, x7
+	ADD	R4, R7, R7
+	CMP	R1, R7
+	BLO	ic_loop
+	DSB	ISH
+	ISB	SY
 	RET
 
 // func cache_invalidate_data(start, end, line uint64)

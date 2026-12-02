@@ -22,6 +22,10 @@ const (
 	vecTableSub  = 0xd10043ff // sub sp, sp, #16
 	vecTableSave = 0xf90003f2 // str x18, [sp]
 
+	// vector table extent: current EL (SP0, SPx) and lower EL AArch64
+	// entries, 0x200 each (the lower EL AArch32 entries are not set)
+	vecTableSize = 0x600
+
 	// lower EL trampoline handler address offset
 	lowerJumpTarget = 16
 )
@@ -134,6 +138,12 @@ func (cpu *CPU) initVectorTable() {
 	addJumps(vectorTable+0x200, addJump, handleException, handleInterrupt)
 	// Lower EL, AArch64
 	addJumps(vectorTable+0x400, addLowerJump, handleLowerException, handleLowerInterrupt)
+
+	// The table was written as data and is executed as instructions: clean
+	// the D-cache and invalidate the I-cache over it, as required for any
+	// instruction write and, regardless of CTR_EL0.DIC, by Neoverse N1
+	// erratum 1542419. The 16 entries span 0x600 bytes.
+	cache_sync_code(uint(vectorTable), uint(vectorTable)+vecTableSize)
 
 	// set vector base address register
 	set_vbar(vectorTable)

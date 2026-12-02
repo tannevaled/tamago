@@ -92,8 +92,8 @@ jobs:
           # only max has FEAT_RNG: without this line TestRNDR may skip and the
           # leg still pass (TestRNDRAbsent skips on its side). Every leg
           # requires ENTRY-EL<el> (TestEntryEL, the level init.s was entered
-          # at), so that an EL2 leg which boots at EL1 goes red; require is
-          # appended to it, hence the leading comma
+          # at) and SYNCCODE-SENTINEL-OK; require is appended, hence the
+          # leading comma (comma-separated: one tamagoexec --require-line each)
           - cpu: max
             require: ",RNDR-EXERCISED"
     name: test EL${{ matrix.el }} ${{ matrix.cpu }}
@@ -105,4 +105,4 @@ jobs:
       - run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends qemu-system-arm ipxe-qemu
-      - run: sh .github/ci/run.sh test -el ${{ matrix.el }} -cpu ${{ matrix.cpu }} -require "ENTRY-EL${{ matrix.el }}${{ matrix.require }}"
+      - run: sh .github/ci/run.sh test -el ${{ matrix.el }} -cpu ${{ matrix.cpu }} -require "ENTRY-EL${{ matrix.el }},SYNCCODE-SENTINEL-OK${{ matrix.require }}"
