@@ -79,14 +79,26 @@ el2:
 	// TRM 13.26), a set TFP would trap the FP/SIMD enable done by
 	// CPACR_EL1 in fp.s.
 	//
-	// Only the nVHE RES1 bits that exist on every core are set: 13, 9 and
-	// [7:0] (0x22ff), with TFP (bit 10), TZ (bit 8) and TSM (bit 12)
-	// clear. Bits 8 and 12 are TZ and TSM on a core with SVE/SME: setting
-	// them traps SVE/SME at EL1 to EL2, which has no vectors. Linux v6.12
-	// kvm_arm.h:299-302 names TSM (1<<12), TFP (1<<10) and TZ (1<<8) and
-	// lists 0x32ff as CPTR_NVHE_EL2_RES1; that value still holds bit 12,
-	// so TSM is cleared from it here.
-	MOVD	$0x22ff, R0
+	// Same as Linux v6.12 arch/arm64/include/asm/el2_setup.h (:153 writes
+	// 0x33ff): bits 13, 12, 9 and [7:0] are RES1 and TFP (bit 10) is
+	// clear. Bit 8 is TZ when SVE exists and bit 12 is TSM when SME
+	// exists, otherwise both are RES1 and must stay set (Neoverse N1 has
+	// neither). Where the feature exists they are cleared so that SVE/SME
+	// at EL1 does not trap to EL2, which has no vectors (el2_setup.h:296-298
+	// clears TZ only if SVE is present, :317-319 TSM only if SME is).
+	MOVD	$0x33ff, R0
+	WORD	$0xd5380401	// mrs x1, ID_AA64PFR0_EL1
+	LSR	$32, R1, R1
+	ANDS	$0xf, R1, R1	// SVE, bits 35:32
+	BEQ	nosve
+	BIC	$(1<<8), R0, R0	// TZ
+nosve:
+	WORD	$0xd5380421	// mrs x1, ID_AA64PFR1_EL1
+	LSR	$24, R1, R1
+	ANDS	$0xf, R1, R1	// SME, bits 27:24
+	BEQ	nosme
+	BIC	$(1<<12), R0, R0	// TSM
+nosme:
 	WORD	$0xd51c1140	// msr CPTR_EL2, x0
 
 	// D12.2.35 CNTHCTL_EL2, EL1PCTEN|EL1PCEN: no trap of EL1 timer access
