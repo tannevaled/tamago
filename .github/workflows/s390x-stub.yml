@@ -29,8 +29,12 @@ jobs:
       - uses: actions/checkout@v4
         with:
           repository: tannevaled/tamago-go
-          ref: tamago-s390x
+          # pinned commit of branch tamago-s390x; bump it with the fork
+          ref: 9c9d85ee4cd411ef91296706750c7dce640a3233
           path: tamago-go
+
+      - name: Log the toolchain commit
+        run: git -C tamago-go rev-parse HEAD
 
       - name: Build the tamago-go toolchain
         working-directory: tamago-go/src

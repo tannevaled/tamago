@@ -100,15 +100,15 @@ func TestBoot(t *testing.T) {
 		name string
 		mode string
 		args []string // appended to the default arguments, overriding -cpu/-m
-		pass bool     // QEMU must exit 0
+		wait string   // disabled-wait address QEMU reports; "" = clean exit 0
 		line string   // must be on the console
 	}{
-		{"exit0", "", nil, true, "PASS\n"},
-		{"exit3", "exit3", nil, false, "exiting with code 3\n"},
-		{"panic", "panic", nil, false, "assignment to entry in nil map"},
-		{"vx-off", "", []string{"-cpu", "qemu,vx=off"}, false, "no vector facility"},
-		{"ram-64M", "", []string{"-m", "64M"}, true, "PASS\n"},
-		{"ram-8M", "", []string{"-m", "8M"}, false, ""},
+		{"exit0", "", nil, "", "PASS\n"},
+		{"exit3", "exit3", nil, "0x1003", "exiting with code 3\n"},
+		{"panic", "panic", nil, "0x1002", "assignment to entry in nil map"},
+		{"vx-off", "", []string{"-cpu", "qemu,vx=off"}, "0x1001", "no vector facility"},
+		{"ram-64M", "", []string{"-m", "64M"}, "", "PASS\n"},
+		{"ram-8M", "", []string{"-m", "8M"}, "0xbad7", ""},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
 			elfPath := build(t, tc.mode)
@@ -118,13 +118,15 @@ func TestBoot(t *testing.T) {
 
 			args := []string{"-M", "s390-ccw-virtio", "-cpu", "qemu", "-m", "128M",
 				"-display", "none", "-monitor", "none", "-serial", "stdio",
-				"-action", "panic=exit-failure"}
+				"-action", "panic=exit-failure",
+				"-d", "guest_errors"} // reports the disabled-wait PSW on stderr
 			args = append(args, tc.args...)
 			args = append(args, "-kernel", elfPath)
 
-			var out bytes.Buffer
+			var out, stderr bytes.Buffer
 			cmd := exec.CommandContext(ctx, qemu, args...)
 			cmd.Stdout = &out
+			cmd.Stderr = &stderr
 			err := cmd.Run()
 
 			if ctx.Err() != nil {
@@ -141,11 +143,19 @@ func TestBoot(t *testing.T) {
 
 			t.Logf("qemu exit status %d", code)
 
-			if tc.pass && code != 0 {
-				t.Errorf("exit status %d, want 0\n%s", code, out.String())
-			}
-			if !tc.pass && code == 0 {
-				t.Errorf("exit status 0 for a failure\n%s", out.String())
+			if tc.wait == "" {
+				if code != 0 || strings.Contains(stderr.String(), "disabled-wait") {
+					t.Errorf("exit status %d, want a clean 0\n%s%s", code, out.String(), stderr.String())
+				}
+			} else {
+				if code == 0 {
+					t.Errorf("exit status 0 for a failure\n%s", out.String())
+				}
+				// the PSW line ends with the 64-bit address, zero-padded
+				want := "PSW: 0x0002000180000000 0x" + strings.Repeat("0", 16-len(tc.wait[2:])) + tc.wait[2:]
+				if !strings.Contains(stderr.String(), want) {
+					t.Errorf("stderr lacks %q:\n%s", want, stderr.String())
+				}
 			}
 			if !strings.Contains(out.String(), tc.line) {
 				t.Errorf("console lacks %q:\n%s", tc.line, out.String())

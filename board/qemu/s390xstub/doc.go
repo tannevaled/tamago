@@ -16,9 +16,9 @@
 //	    -monitor none -serial stdio -action panic=exit-failure -kernel image.elf
 //
 // With that flag QEMU exits 0 only for os.Exit(0) (disabled wait at 0xfff);
-// os.Exit(n) stops at address 0x1000|n, and a boot failure at one of the
-// 0xbad1-0xbad8 addresses below, which can be read with `-d cpu_reset` or the
-// monitor.
+// os.Exit(n) stops at address 0x1000|(n&0xff), and a boot failure at one of the
+// 0xbad1-0xbad8 addresses below. QEMU prints the address with `-d
+// guest_errors` ("Guest crashed on cpu 0: disabled-wait", then the PSW).
 //
 //	0xbad1 external, 0xbad2 SVC, 0xbad3 program, 0xbad4 machine-check,
 //	0xbad5 I/O, 0xbad6 restart new PSW (an exception nothing handles)
