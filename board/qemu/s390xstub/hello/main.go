@@ -14,6 +14,11 @@ import (
 	_ "github.com/usbarmory/tamago/board/qemu/s390xstub"
 )
 
+// mode selects the outcome, set at link time with -ldflags '-X main.mode=...'
+// by the tests: "" (pass, exit 0), "exit3" (os.Exit(3)), "panic" (nil map
+// write).
+var mode string
+
 func main() {
 	var wg sync.WaitGroup
 	wg.Add(1)
@@ -24,6 +29,16 @@ func main() {
 	}()
 
 	wg.Wait()
+
+	switch mode {
+	case "exit3":
+		fmt.Println("exiting with code 3")
+		os.Exit(3)
+	case "panic":
+		var m map[string]int
+		m["x"] = 1
+	}
+
 	fmt.Println("PASS")
 	os.Exit(0)
 }

@@ -16,14 +16,17 @@ import (
 // tod0 is the TOD clock value captured by hwinit0.
 var tod0 uint64
 
-// Memory layout: the guest has 128MB at physical address 0, the image is
-// loaded by the s390-ccw-virtio IPL at 0x10000.
+// Memory layout: the guest has RAM at physical address 0, the image is loaded
+// by the s390-ccw-virtio IPL at 0x10000.
 //
 //go:linkname ramStart runtime/goos.RamStart
 var ramStart uint = 0
 
+// ramSize is stored by cpuinit, from SCLP Read SCP Info, before the runtime
+// starts.
+//
 //go:linkname ramSize runtime/goos.RamSize
-var ramSize uint = 0x08000000
+var ramSize uint
 
 //go:linkname ramStackOffset runtime/goos.RamStackOffset
 var ramStackOffset uint = 0x100
@@ -33,12 +36,15 @@ func stck() uint64
 func sclpWrite(c byte)
 func shutdown(code int32)
 
-// hwinit0 captures the TOD clock, nothing may allocate before World start.
+// hwinit0 captures the TOD clock and installs goos.Exit, so that any exit,
+// including a runtime throw or CPU check before hwinit1, stops the machine
+// instead of spinning. Nothing may allocate before World start.
 //
 //go:linkname hwinit0 runtime/goos.Hwinit0
 //go:nosplit
 func hwinit0() {
 	tod0 = stck()
+	goos.Exit = shutdown
 }
 
 // nanotime returns the time since hwinit0 in nanoseconds: TOD bit 51 is 1us,
@@ -60,7 +66,6 @@ func printk(c byte) {
 
 //go:linkname hwinit1 runtime/goos.Hwinit1
 func hwinit1() {
-	goos.Exit = shutdown
 }
 
 // initRNG seeds a DRBG with the TOD clock: no entropy source is wired in this
