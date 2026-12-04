@@ -9,14 +9,17 @@ package main
 import (
 	"fmt"
 	"os"
+	"os/signal"
 	"sync"
+	"syscall"
+	"time"
 
 	_ "github.com/usbarmory/tamago/board/qemu/s390xstub"
 )
 
 // mode selects the outcome, set at link time with -ldflags '-X main.mode=...'
 // by the tests: "" (pass, exit 0), "exit3" (os.Exit(3)), "panic" (nil map
-// write).
+// write), "signal" (signal.Notify + signal.Relay must deliver SIGTERM).
 var mode string
 
 func main() {
@@ -31,6 +34,24 @@ func main() {
 	wg.Wait()
 
 	switch mode {
+	case "signal":
+		// Guard for the big-endian argument hand-off of signal.Relay
+		// (int64 syscall.Signal to runtime.sigRelay's uint32).
+		ch := make(chan os.Signal, 1)
+		signal.Notify(ch, syscall.SIGTERM)
+		signal.Relay(syscall.SIGTERM)
+
+		select {
+		case s := <-ch:
+			if s != syscall.SIGTERM {
+				fmt.Println("SIGNAL-WRONG", s)
+				os.Exit(1)
+			}
+			fmt.Println("SIGNAL-RECEIVED")
+		case <-time.After(5 * time.Second):
+			fmt.Println("SIGNAL-TIMEOUT")
+			os.Exit(1)
+		}
 	case "exit3":
 		fmt.Println("exiting with code 3")
 		os.Exit(3)

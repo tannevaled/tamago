@@ -104,6 +104,7 @@ func TestBoot(t *testing.T) {
 		line string   // must be on the console
 	}{
 		{"exit0", "", nil, "", "PASS\n"},
+		{"signal", "signal", nil, "", "SIGNAL-RECEIVED\n"},
 		{"exit3", "exit3", nil, "0x1003", "exiting with code 3\n"},
 		{"panic", "panic", nil, "0x1002", "assignment to entry in nil map"},
 		{"vx-off", "", []string{"-cpu", "qemu,vx=off"}, "0x1001", "no vector facility"},
