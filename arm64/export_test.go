@@ -10,11 +10,6 @@
 
 package arm64
 
-// FillRNDR exports fillRNDR to the external test package.
-func FillRNDR(buf []byte, read func() (uint64, bool)) bool {
-	return fillRNDR(buf, read)
-}
-
 // SyncCode exports cache_sync_code to the external test package.
 func SyncCode(start, end uint) {
 	cache_sync_code(start, end)

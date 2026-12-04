@@ -8,7 +8,7 @@
 
 //go:build tamago && arm64
 
-// These tests run on the target, see rndr_test.go.
+// These tests run on the target, see rng_test.go.
 package arm64_test
 
 import (

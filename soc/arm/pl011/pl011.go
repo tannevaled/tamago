@@ -51,6 +51,8 @@ const (
 
 // PL011 represents a UART instance.
 type PL011 struct {
+	// Controller index (placeholder for caller use)
+	Index int
 	// Base register address
 	Base uint32
 }
@@ -62,6 +64,10 @@ type PL011 struct {
 // of the platform, emulators such as QEMU ignore them and drivers for real
 // hardware must set them before Init.
 func (hw *PL011) Init() {
+	if hw.Base == 0 {
+		panic("invalid UART controller instance")
+	}
+
 	// disable the UART while it is configured
 	reg.Write(hw.Base+UARTCR, 0)
 

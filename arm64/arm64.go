@@ -32,6 +32,9 @@ type CPU struct {
 	// see [CPU.Idle] and [CPU.IdleTime]
 	idle uint64
 
+	// features
+	features Features
+
 	mmu *mmu
 }
 

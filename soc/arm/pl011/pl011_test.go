@@ -96,3 +96,13 @@ func TestTx(t *testing.T) {
 		t.Fatalf("Write() = %d, %v", n, err)
 	}
 }
+
+func TestInitZeroBase(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Fatal("Init on an instance without Base did not panic")
+		}
+	}()
+
+	(&pl011.PL011{}).Init()
+}
