@@ -101,6 +101,37 @@ func TestRNDRSeedsDRBG(t *testing.T) {
 	println("RNDR-SEEDED")
 }
 
+// TestRetryRNDR pins the retry bound: the last allowed attempt succeeds, one
+// more failure panics after exactly RNDRRetries reads.
+func TestRetryRNDR(t *testing.T) {
+	calls := 0
+	failUntil := func(n int) func() (uint64, bool) {
+		calls = 0
+		return func() (uint64, bool) {
+			calls++
+			return 42, calls >= n
+		}
+	}
+
+	if got := arm64.RetryRNDR(failUntil(arm64.RNDRRetries)); got != 42 || calls != arm64.RNDRRetries {
+		t.Fatalf("got %d after %d reads, want 42 after %d", got, calls, arm64.RNDRRetries)
+	}
+
+	func() {
+		defer func() {
+			if recover() == nil {
+				t.Fatal("no panic after RNDRRetries failures")
+			}
+		}()
+
+		arm64.RetryRNDR(failUntil(arm64.RNDRRetries + 1))
+	}()
+
+	if calls != arm64.RNDRRetries {
+		t.Fatalf("%d reads before the panic, want %d", calls, arm64.RNDRRetries)
+	}
+}
+
 func TestFeaturesRNDRAbsent(t *testing.T) {
 	if virt.ARM64.Features().RNDR {
 		t.Skip("FEAT_RNG implemented, see TestGetRandomData")

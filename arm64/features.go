@@ -22,17 +22,14 @@ type Features struct {
 // defined in features.s
 func read_isar0() (val uint64)
 
-func (cpu *CPU) initFeatures() {
-	cpu.features.RNDR = (read_isar0()>>isar0RNDR)&0xf != 0
-}
-
 // Features returns the processor capabilities.
 //
 // The feature registers are read on each call, rather than once in
 // [CPU.Init], so that the result is valid before Init: runtime/goos.InitRNG
-// runs before hwinit1 and needs [Features.RNDR] to seed its DRBG.
-func (cpu *CPU) Features() Features {
-	cpu.initFeatures()
+// runs before hwinit1 and needs [Features.RNDR] to seed its DRBG. Nothing is
+// stored in the CPU, concurrent callers do not race.
+func (cpu *CPU) Features() (features Features) {
+	features.RNDR = (read_isar0()>>isar0RNDR)&0xf != 0
 
-	return cpu.features
+	return
 }

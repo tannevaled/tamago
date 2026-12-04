@@ -21,6 +21,11 @@ func initRNG() {
 	drbg := &rng.DRBG{}
 
 	if ARM64.Features().RNDR {
+		// GetRandomData retries RNDR 10 times per word and panics if
+		// all fail: InitRNG runs before goos.Exit is set, the panic
+		// message goes to UART0 (polled, usable at this point) and
+		// the boot then halts. Refusing to boot is deliberate, a
+		// counter-only seed is not a secure fallback.
 		arm64.GetRandomData(drbg.Seed[:])
 		rndrSeeded = true
 	}

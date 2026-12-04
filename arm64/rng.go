@@ -20,17 +20,26 @@ const rndrRetries = 10
 func read_rndr() (val uint64, ok bool)
 
 func rndrWord() uint64 {
+	return retryRNDR(read_rndr)
+}
+
+// retryRNDR returns the first value read reports as valid, it panics after
+// rndrRetries failures.
+func retryRNDR(read func() (uint64, bool)) uint64 {
 	for i := 0; i < rndrRetries; i++ {
-		if val, ok := read_rndr(); ok {
+		if val, ok := read(); ok {
 			return val
 		}
 	}
 
-	panic("RNDR failure")
+	panic("arm64: FEAT_RNG RNDR failed after retries, halting")
 }
 
 // GetRandomData returns len(b) random bytes gathered from the FEAT_RNG RNDR
-// register, it must only be called if [Features.RNDR] is set.
+// register, it must only be called if [Features.RNDR] is set. It panics if
+// RNDR keeps failing (10 retries per word); when called from the runtime
+// initialization, before goos.Exit is set, this halts the boot after the
+// panic message is printed.
 func GetRandomData(b []byte) {
 	read := 0
 	need := len(b)
