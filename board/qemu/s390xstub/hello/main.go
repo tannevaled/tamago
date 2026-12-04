@@ -37,21 +37,26 @@ func main() {
 	case "signal":
 		// Guard for the big-endian argument hand-off of signal.Relay
 		// (int64 syscall.Signal to runtime.sigRelay's uint32).
-		ch := make(chan os.Signal, 1)
-		signal.Notify(ch, syscall.SIGTERM)
-		signal.Relay(syscall.SIGTERM)
+		// 33 is a raw syscall.Signal (the fork defines no constant that
+		// high): it lands in the second word of sigPending (sig/32).
+		for _, sig := range []syscall.Signal{syscall.SIGTERM, 33} {
+			ch := make(chan os.Signal, 1)
+			signal.Notify(ch, sig)
+			signal.Relay(sig)
 
-		select {
-		case s := <-ch:
-			if s != syscall.SIGTERM {
-				fmt.Println("SIGNAL-WRONG", s)
+			select {
+			case s := <-ch:
+				if s != sig {
+					fmt.Println("SIGNAL-WRONG", s)
+					os.Exit(1)
+				}
+			case <-time.After(5 * time.Second):
+				fmt.Println("SIGNAL-TIMEOUT", int(sig))
 				os.Exit(1)
 			}
-			fmt.Println("SIGNAL-RECEIVED")
-		case <-time.After(5 * time.Second):
-			fmt.Println("SIGNAL-TIMEOUT")
-			os.Exit(1)
+			signal.Stop(ch)
 		}
+		fmt.Println("SIGNAL-RECEIVED")
 	case "exit3":
 		fmt.Println("exiting with code 3")
 		os.Exit(3)

@@ -30,7 +30,7 @@ jobs:
         with:
           repository: tannevaled/tamago-go
           # pinned commit of branch tamago-s390x; bump it with the fork
-          ref: 103f0d5aa672798fd945d36bf69db4487f488246
+          ref: 70f2306d8f5e865bb20cffb247e4b282d8285168
           path: tamago-go
 
       - name: Log the toolchain commit
