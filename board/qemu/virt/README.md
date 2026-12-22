@@ -84,15 +84,6 @@ GOOS=tamago GOOSPKG=github.com/usbarmory/tamago GOARCH=arm64 \
 	${TAMAGO} build -ldflags "-T 0x40210000 -R 0x1000" main.go
 ```
 
-* RAM: the default `ramSize` (256MB) requires `-m 258M` or more.
-* Entry: EL1 only, EL2 (`virtualization=on`) is not supported by `arm64/init.s`.
-* Entropy: a DRBG is seeded with `RNDR` (FEAT_RNG) and the counter. QEMU
-  provides `RNDR` with `-cpu max` (TCG) but not with `cortex-a72`/`neoverse-n1`, nor with
-  `-accel hvf -cpu host` on Apple M4 Max (not reported there), where only the
-  counter remains, which is NOT secure: override it with `SetRNG`.
-* Interrupts: GICv3 (`-machine virt,gic-version=3`), see `GIC` and
-  `arm64.CPU.ServiceInterrupts`.
-
 Build tags
 ==========
 

@@ -51,6 +51,8 @@ const (
 
 // PL011 represents a UART instance.
 type PL011 struct {
+	// Controller index (placeholder for caller use)
+	Index int
 	// Base register address
 	Base uint32
 }
