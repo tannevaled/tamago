@@ -8,8 +8,8 @@
 
 #include "textflag.h"
 
-// func rndr() (val uint64, ok bool)
-TEXT ·rndr(SB),NOSPLIT,$0-9
+// func rndrInsn() (val uint64, ok bool)
+TEXT ·rndrInsn(SB),NOSPLIT,$0-9
 	// FEAT_RNG, RNDR (S3_3_C2_C4_0) sets NZCV.Z on failure
 	WORD	$0xd53b2400	// mrs x0, RNDR
 	WORD	$0xd53b4201	// mrs x1, NZCV

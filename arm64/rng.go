@@ -16,7 +16,10 @@ import (
 const rndrRetries = 10
 
 // defined in rng.s
-func rndr() (val uint64, ok bool)
+func rndrInsn() (val uint64, ok bool)
+
+// rndr is a variable to allow tests to simulate RNDR failures.
+var rndr = rndrInsn
 
 func rndrWord() uint64 {
 	for i := 0; i < rndrRetries; i++ {
