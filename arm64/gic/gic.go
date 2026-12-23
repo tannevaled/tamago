@@ -78,7 +78,9 @@ type GIC struct {
 
 	// Group1 assigns interrupts to Group 1 (Non-secure) instead of Group
 	// 0, as required when the GIC is virtualized (e.g. KVM only enables
-	// Group 1). It must be set before Init, which, together with
+	// Group 1), it also selects disabling the groups before enabling
+	// affinity routing. When unset the initialization sequence is the
+	// original one. It must be set before Init, which, together with
 	// EnableInterrupt and GetInterrupt, reads it. It assumes a single
 	// security state or Non-secure EL1: with el1secure and DS=0 ICC_IAR1
 	// acknowledges Secure Group 1, so it must not be used there.
@@ -99,12 +101,10 @@ func write_icc_igrpen1_el1(val uint64)
 func read_icc_iar1() uint64
 func write_icc_eoir1(val uint64)
 
-// InitGIC initializes an ARM Generic Interrupt Controller (GICv3) instance.
-func (hw *GIC) Init() {
-	if hw.GICD == 0 || hw.GICR == 0 {
-		panic("invalid GIC instance")
-	}
-
+// enableAffinityRouting follows the Group1 initialization sequence, only
+// taken when [GIC.Group1] is set (QEMU virt), the default sequence is left
+// unchanged.
+func (hw *GIC) enableAffinityRouting() {
 	// Changing ARE with a group enabled is UNPREDICTABLE (IHI 0069G
 	// 12.9.4): disable the groups and wait for the write to complete first.
 	for n := CTLR_ENABLEGRP0; n <= CTLR_ENABLEGRP1S; n++ {
@@ -128,6 +128,17 @@ func (hw *GIC) Init() {
 
 	if !reg.WaitFor(1*time.Second, hw.GICD+GICD_CTLR, CTLR_RWP, 1, 0) {
 		panic("could not enable GICD affinity routing")
+	}
+}
+
+// InitGIC initializes an ARM Generic Interrupt Controller (GICv3) instance.
+func (hw *GIC) Init() {
+	if hw.GICD == 0 || hw.GICR == 0 {
+		panic("invalid GIC instance")
+	}
+
+	if hw.Group1 {
+		hw.enableAffinityRouting()
 	}
 
 	// Mark CPU as being online
@@ -169,6 +180,10 @@ func (hw *GIC) Init() {
 
 		// Enable Group0 interrupts (Distributor)
 		reg.Set(hw.GICD+GICD_CTLR, CTLR_ENABLEGRP0)
+
+		// Enable affinity routing
+		reg.Set(hw.GICD+GICD_CTLR, CTLR_ARE_NS)
+		reg.Set(hw.GICD+GICD_CTLR, CTLR_ARE_S)
 	}
 
 	// Cache core identifier
