@@ -10,11 +10,6 @@
 
 package arm64
 
-// FillRNDR exports fillRNDR to the external test package.
-func FillRNDR(buf []byte, read func() (uint64, bool)) bool {
-	return fillRNDR(buf, read)
-}
-
 // SyncCode exports cache_sync_code to the external test package.
 func SyncCode(start, end uint) {
 	cache_sync_code(start, end)
@@ -36,6 +31,14 @@ func NewCPUNilMMU() *CPU {
 func EntryEL() uint64 {
 	return entryEL
 }
+
+// RetryRNDR exports retryRNDR to the external test package.
+func RetryRNDR(read func() (uint64, bool)) uint64 {
+	return retryRNDR(read)
+}
+
+// RNDRRetries exports the retry bound.
+const RNDRRetries = rndrRetries
 
 // ReadISAR0 exports read_isar0 to the external test package, which cannot be
 // internal as the board package it needs imports this one.

@@ -54,6 +54,24 @@ func TestRxEmpty(t *testing.T) {
 	}
 }
 
+// TestReadBounds: an empty buffer must never be indexed, and nothing is read
+// from an empty FIFO.
+func TestReadBounds(t *testing.T) {
+	defer func() {
+		if r := recover(); r != nil {
+			t.Fatalf("Read indexed past its buffer: %v", r)
+		}
+	}()
+
+	if n, err := virt.UART0.Read(nil); n != 0 || err != nil {
+		t.Fatalf("Read(nil) = %d, %v", n, err)
+	}
+
+	if n, err := virt.UART0.Read(make([]byte, 4)); n != 0 || err != nil {
+		t.Fatalf("Read on an empty FIFO = %d, %v", n, err)
+	}
+}
+
 func TestRx(t *testing.T) {
 	virt.UART0.Write([]byte("RXREADY\n"))
 
@@ -95,4 +113,14 @@ func TestTx(t *testing.T) {
 	if n != 6 || err != nil {
 		t.Fatalf("Write() = %d, %v", n, err)
 	}
+}
+
+func TestInitZeroBase(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Fatal("Init on an instance without Base did not panic")
+		}
+	}()
+
+	(&pl011.PL011{}).Init()
 }
