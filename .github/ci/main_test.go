@@ -245,6 +245,67 @@ func TestExitCode(t *testing.T) {
 	}
 }
 
+// TestDispatch drives verify-rev and fmt through realMain: each must reach
+// its own check, never fall through to "unknown command".
+func TestDispatch(t *testing.T) {
+	for _, tool := range []string{"git", "gofmt"} {
+		if _, err := exec.LookPath(tool); err != nil {
+			t.Skip(err)
+		}
+	}
+
+	dir := t.TempDir()
+
+	for _, a := range [][]string{
+		{"init", "-q"},
+		{"-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"},
+	} {
+		if out, err := exec.Command("git", append([]string{"-C", dir}, a...)...).CombinedOutput(); err != nil {
+			t.Fatalf("git %v: %v %s", a, err, out)
+		}
+	}
+
+	head, err := exec.Command("git", "-C", dir, "rev-parse", "HEAD").Output()
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	sha := strings.TrimSpace(string(head))
+
+	var out bytes.Buffer
+
+	if err := realMain(&out, t.TempDir(), []string{"verify-rev", "-dir", dir, "-want", sha}); err != nil {
+		t.Fatalf("verify-rev, the right commit: %v", err)
+	}
+
+	if !strings.Contains(out.String(), dir+" is at "+sha) {
+		t.Errorf("verify-rev output: %q", out.String())
+	}
+
+	if err := realMain(&out, t.TempDir(), []string{"verify-rev", "-dir", dir, "-want", strings.Repeat("0", 40)}); err == nil || !strings.Contains(err.Error(), sha) {
+		t.Errorf("verify-rev, another commit: %v", err)
+	}
+
+	repo := t.TempDir()
+	f := filepath.Join(repo, "a.go")
+
+	if err := os.WriteFile(f, []byte("package a\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := realMain(&out, repo, []string{"fmt"}); err != nil {
+		t.Fatalf("fmt, formatted: %v", err)
+	}
+
+	if err := os.WriteFile(f, []byte("package a\nvar   x = 1\n"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+
+	if err := realMain(&out, repo, []string{"fmt"}); err == nil || !strings.Contains(err.Error(), "gofmt -l lists") {
+		t.Errorf("fmt, unformatted: %v", err)
+	}
+}
+
 func TestRealMainUsage(t *testing.T) {
 	var out bytes.Buffer
 
